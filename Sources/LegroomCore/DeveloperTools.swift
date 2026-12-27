@@ -39,6 +39,16 @@ public struct Simulator: Sendable, Identifiable, Hashable {
     public let isRunning: Bool
     public let isAvailable: Bool
     public let lastUsed: Date?
+
+    public init(id: String, name: String, system: String, bytes: Int64, isRunning: Bool, isAvailable: Bool, lastUsed: Date?) {
+        self.id = id
+        self.name = name
+        self.system = system
+        self.bytes = bytes
+        self.isRunning = isRunning
+        self.isAvailable = isAvailable
+        self.lastUsed = lastUsed
+    }
 }
 
 public enum Simulators {
@@ -95,6 +105,13 @@ public struct DockerUsage: Sendable, Identifiable, Hashable {
     public let size: String
     public let reclaimable: String
     public var id: String { kind }
+
+    public init(kind: String, count: String, size: String, reclaimable: String) {
+        self.kind = kind
+        self.count = count
+        self.size = size
+        self.reclaimable = reclaimable
+    }
 }
 
 public enum Docker {
@@ -137,6 +154,13 @@ public struct ProjectDependencies: Sendable, Identifiable, Hashable {
     /// When something in the project itself last changed.
     public let lastWorkedOn: Date
     public var id: String { path }
+
+    public init(path: String, bytes: Int64, lastWorkedOn: Date) {
+        self.path = path
+        self.bytes = bytes
+        self.lastWorkedOn = lastWorkedOn
+    }
+
     public var project: String { (path as NSString).deletingLastPathComponent }
 
     public static func find(in tree: FileNode, home: String) -> [ProjectDependencies] {

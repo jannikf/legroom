@@ -32,6 +32,12 @@ public struct Growth: Sendable, Identifiable, Equatable {
     public var id: String { path }
     public var change: Int64 { now - before }
 
+    public init(path: String, before: Int64, now: Int64) {
+        self.path = path
+        self.before = before
+        self.now = now
+    }
+
     /// What changed, each named at the folder that explains it best: "Docker", not "Library", and
     /// not a file with a random name six levels further down. No two overlap.
     public static func between(_ old: ScanRecord, _ root: FileNode, minimum: Int64 = 100_000_000) -> [Growth] {

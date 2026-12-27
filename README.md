@@ -24,6 +24,16 @@
   <img src="docs/images/clear.png" alt="The Clear out page, with each item explained">
 </p>
 
+## What it does
+
+- **Overview.** What fills the disk, what macOS hides or manages itself, and what has grown since an earlier scan.
+- **Clear out.** Caches, AI models, build files and more, each explained. Say how much room you need, and Legroom finds the least painful way there.
+- **Explore.** Every folder as a list or a map, with an explanation of the ones it knows.
+- **Large and old files, duplicates and similar photos.** Collect what you don’t want from any page, then move it all to the Bin together. Your Photos library isn’t touched.
+- **Apps.** Remove an app with its leftovers, and find what deleted apps left behind.
+- **Developer.** Simulators one by one, the `node_modules` of old projects, and Docker’s images and build cache.
+- **Menu bar.** Free space at a glance and a warning when it runs low. Off until you turn it on in Settings.
+
 ## Install
 
 There’s no published version yet. Until there is, [build it from source](#building-from-source).
@@ -37,6 +47,8 @@ On first launch, turn on **Full Disk Access** (System Settings → Privacy & Sec
 - Sizes can add up to more than the disk uses. macOS lets copies of a file share their data, and each copy is counted in full.
 - Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
 - Moving something to the Bin frees the space once you empty the Bin.
+- Erasing a simulator, removing Docker images and deleting a snapshot can’t be undone. Legroom asks first.
+- Legroom keeps folder sizes from earlier scans, and a list of what you cleared, on your Mac only.
 
 ## Building from source
 

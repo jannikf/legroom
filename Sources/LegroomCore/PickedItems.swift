@@ -69,9 +69,14 @@ extension Cleaner {
         }
     }
 
-    public func moveToBin(_ paths: [String]) -> Outcome {
+    /// With `first`, nothing else moves unless that did: an app that can't be removed keeps its settings.
+    public func moveToBin(_ paths: [String], first: String? = nil) -> Outcome {
         var outcome = Outcome()
-        for path in Self.withoutNested(paths) {
+        if let first {
+            outcome = moveToBin([first])
+            guard outcome.failures.isEmpty else { return outcome }
+        }
+        for path in Self.withoutNested(paths) where path != first {
             do {
                 try checkPicked(path)
                 try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)

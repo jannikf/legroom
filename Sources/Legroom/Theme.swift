@@ -7,6 +7,8 @@ enum Theme {
     static let surface = adaptive(0xFFFFFF, 0x1C211E)
     static let border = adaptive(0xE3E1D8, 0x2C332F)
     static let track = adaptive(0xE9E7DF, 0x2A302C)
+    /// Boxes in the disk map. Pale enough for the text on them.
+    static let map = adaptive(0xCFE3D8, 0x2C5443)
     static let marigold = Color(nsColor: LegroomLogo.marigold)
 
     static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {

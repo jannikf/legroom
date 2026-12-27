@@ -6,6 +6,12 @@ public struct DuplicateGroup: Sendable, Identifiable {
     /// The copy to keep comes first: outside Downloads, then the oldest.
     public let files: [UserFile]
     public let id: String
+
+    public init(files: [UserFile], id: String) {
+        self.files = files
+        self.id = id
+    }
+
     /// What removing all but one frees, unless macOS already lets the copies share their data.
     public var spare: Int64 { files.dropFirst().reduce(0) { $0 + $1.bytes } }
 
@@ -55,14 +61,16 @@ public struct DuplicateGroup: Sendable, Identifiable {
     }
 
     /// Checked right before removing copies: whether at least one that stays is still there,
-    /// unchanged since the comparison, and so are the ones that go.
+    /// unchanged since the comparison, and so are the ones that go. A picked folder takes the copies in it along.
     public func isSafe(removing paths: Set<String>) -> Bool {
         func unchanged(_ file: UserFile) -> Bool {
             var info = stat()
             return lstat(file.path, &info) == 0 && info.st_size == file.length
                 && TimeInterval(info.st_mtimespec.tv_sec) == file.modified.timeIntervalSince1970
         }
-        let staying = files.filter { !paths.contains($0.path) }
-        return staying.contains(where: unchanged) && files.filter { paths.contains($0.path) }.allSatisfy(unchanged)
+        func goes(_ file: UserFile) -> Bool {
+            paths.contains(file.path) || paths.contains { file.path.hasPrefix($0 + "/") }
+        }
+        return files.contains { !goes($0) && unchanged($0) } && files.filter(goes).allSatisfy(unchanged)
     }
 }

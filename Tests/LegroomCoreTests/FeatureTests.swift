@@ -63,8 +63,28 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
         #expect(group.files[0].path.contains("/Documents/"))
         #expect(group.isSafe(removing: [group.files[1].path]))
         #expect(!group.isSafe(removing: Set(group.files.map(\.path))))
+        let keptIn = (group.files[0].path as NSString).deletingLastPathComponent
+        #expect(!group.isSafe(removing: [group.files[1].path, keptIn]))
         try FileManager.default.removeItem(atPath: group.files[0].path)
         #expect(!group.isSafe(removing: [group.files[1].path]))
+    }
+
+    @Test func settingsStayWhenTheAppCannotGo() throws {
+        let home = try TemporaryHome()
+        try home.file("Library/Preferences/com.x.gone.plist")
+        let app = home.path + "/Applications/Gone.app", settings = home.path + "/Library/Preferences/com.x.gone.plist"
+        let outcome = Cleaner(home: home.path).moveToBin([app, settings], first: app)
+        #expect(outcome.cleared.isEmpty)
+        #expect(Array(outcome.failures.keys) == [app])
+        #expect(FileManager.default.fileExists(atPath: settings))
+    }
+
+    @Test func canLeaveOutRepositories() throws {
+        let home = try TemporaryHome()
+        try home.file("work/.git/x"); try home.file("work/icon.png"); try home.file("trip/photo.png")
+        let index = FileIndex(home: home.path)
+        #expect(try index.files(atLeast: 0).count == 2)
+        #expect(try index.files(atLeast: 0, includingRepositories: false).map(\.name) == ["photo.png"])
     }
 
     @Test func groupsPicturesThatLookAlike() throws {
@@ -113,6 +133,20 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
         #expect(found == ["Application Support/Pen", "Caches/com.pen.app", "Containers/com.pen.app.share", "Preferences/com.pen.app.plist"])
         let copy = InstalledApp(path: "/Applications/Old/Pen.app", name: "Pen", bundleID: "com.pen.app", bytes: 0, lastUsed: nil)
         #expect(Leftovers(home: home.path, apps: [pen, copy]).paths(for: pen).isEmpty)
+    }
+
+    @Test func leftoversUseTheInternalNameButNeverLeaveTheLibrary() throws {
+        let home = try TemporaryHome()
+        try home.file("Library/Application Support/Code/a")
+        try home.file("Documents/a")
+        func editor(_ internalName: String) -> InstalledApp {
+            InstalledApp(path: "/Applications/Editor Code.app", name: "Editor Code", bundleID: "com.x.editor", bytes: 0, lastUsed: nil, internalName: internalName)
+        }
+        func found(_ app: InstalledApp, _ others: InstalledApp...) -> [String] { Leftovers(home: home.path, apps: [app] + others).paths(for: app) }
+        #expect(found(editor("Code")) == [home.path + "/Library/Application Support/Code"])
+        #expect(found(editor("Code"), app("code", "com.y.code")).isEmpty)
+        #expect(found(editor("../../Documents")).isEmpty)
+        #expect(found(editor("..")).isEmpty)
     }
 
     @Test func orphansSpareAppleKnownMakersAndInstalledApps() {
@@ -193,5 +227,20 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
         try home.file(".tool/node_modules/x", bytes: 200_000)
         let tree = try await DiskScanner(root: home.path, displayRoot: home.path, minimumNodeBytes: 1000).scan().root
         #expect(ProjectDependencies.find(in: tree, home: home.path).map(\.path) == [home.path + "/Projects/site/node_modules"])
+    }
+}
+
+@Suite struct TreemapTests {
+    @Test func areasMatchAndNothingOverlaps() {
+        let values = [6.0, 6, 4, 3, 2, 2, 1], bounds = CGRect(x: 0, y: 0, width: 600, height: 400)
+        let boxes = Treemap.layout(values, in: bounds)
+        #expect(boxes.count == values.count)
+        for (value, box) in zip(values, boxes) {
+            #expect(abs(box.width * box.height - value * 10_000) < 1)
+            #expect(bounds.insetBy(dx: -0.01, dy: -0.01).contains(box))
+        }
+        for (i, a) in boxes.enumerated() {
+            for b in boxes.dropFirst(i + 1) { #expect(!a.insetBy(dx: 0.01, dy: 0.01).intersects(b.insetBy(dx: 0.01, dy: 0.01))) }
+        }
     }
 }

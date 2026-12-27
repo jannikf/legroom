@@ -16,6 +16,8 @@ struct OverviewView: View {
                         }
                     }
                 }
+                if !model.records.isEmpty { GrowthCard(model: model) }
+                if model.purgeable > 1_000_000_000 || !model.snapshots.isEmpty { HiddenSpaceCard(model: model) }
                 LargestCard(findings: Array(model.findings.prefix(6)), showClear: showClear)
             }
             .padding(24)

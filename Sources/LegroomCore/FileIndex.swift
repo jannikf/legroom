@@ -12,6 +12,15 @@ public struct UserFile: Sendable, Identifiable, Hashable {
     public let added: Date
     let inode: UInt64
 
+    public init(path: String, bytes: Int64, length: Int64, modified: Date, added: Date, inode: UInt64) {
+        self.path = path
+        self.bytes = bytes
+        self.length = length
+        self.modified = modified
+        self.added = added
+        self.inode = inode
+    }
+
     public var id: String { path }
     public var name: String { (path as NSString).lastPathComponent }
 
@@ -31,7 +40,9 @@ public struct FileIndex: Sendable {
 
     public init(home: String = NSHomeDirectory()) { self.home = home }
 
-    public func files(atLeast minimum: Int64) throws -> [UserFile] {
+    /// `includingRepositories: false` also leaves out folders under version control, where
+    /// pictures are usually part of the work.
+    public func files(atLeast minimum: Int64, includingRepositories: Bool = true) throws -> [UserFile] {
         setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
                        IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]
@@ -45,7 +56,8 @@ public struct FileIndex: Sendable {
             guard lstat(url.path, &info) == 0 else { continue }
             if info.st_mode & S_IFMT == S_IFDIR {
                 if url.path == home + "/Library" || Self.skipped.contains(url.lastPathComponent)
-                    || info.st_flags & UInt32(SF_DATALESS) != 0 { walk.skipDescendants() }
+                    || info.st_flags & UInt32(SF_DATALESS) != 0
+                    || (!includingRepositories && FileManager.default.fileExists(atPath: url.path + "/.git")) { walk.skipDescendants() }
                 continue
             }
             let bytes = Int64(info.st_blocks) * 512
@@ -66,6 +78,12 @@ public struct LargeFile: Sendable, Identifiable, Hashable {
     /// An installer or archive left in Downloads for over a month.
     public let isForgottenDownload: Bool
     public var id: String { file.id }
+
+    public init(file: UserFile, lastUsed: Date, isForgottenDownload: Bool) {
+        self.file = file
+        self.lastUsed = lastUsed
+        self.isForgottenDownload = isForgottenDownload
+    }
 
     public static func find(in files: [UserFile], home: String, now: Date = .now) -> [LargeFile] {
         let installers: Set<String> = ["dmg", "pkg", "iso", "xip", "zip"]

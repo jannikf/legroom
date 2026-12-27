@@ -4,6 +4,7 @@ import SwiftUI
 struct ClearView: View {
     let model: AppModel
     @State private var asking: Finding?
+    @State private var topic: Rule.Topic?
 
     private struct Group: Identifiable {
         let action: Rule.Action
@@ -24,8 +25,18 @@ struct ClearView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
+                PlannerCard(findings: model.findings, busy: model.clearing != nil || model.isMoving) { asking = $0 }
+                Picker("Show", selection: $topic) {
+                    Text("Everything").tag(Rule.Topic?.none)
+                    Text("Everyday").tag(Rule.Topic?.some(.everyday))
+                    Text("AI tools").tag(Rule.Topic?.some(.ai))
+                    Text("Developer").tag(Rule.Topic?.some(.developer))
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
                 ForEach(Self.groups) { group in
-                    let findings = model.findings.filter { $0.rule.action == group.action }
+                    let findings = model.findings.filter { $0.rule.action == group.action && (topic == nil || $0.rule.topic == topic) }
                     if !findings.isEmpty {
                         ClearGroup(title: group.title, text: group.text, findings: findings, clearing: model.clearing,
                                    reveal: model.reveal) { asking = $0 }

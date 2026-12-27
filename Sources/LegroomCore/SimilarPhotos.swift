@@ -7,6 +7,8 @@ public struct SimilarPhotos: Sendable, Identifiable {
     public let files: [UserFile]
     public var id: String { files[0].path }
 
+    public init(files: [UserFile]) { self.files = files }
+
     static let extensions: Set<String> = ["jpg", "jpeg", "heic", "png", "tif", "tiff", "webp"]
     /// Strict on purpose: missing a pair is better than suggesting two different pictures.
     static let maximumDistance: Float = 0.35
