@@ -7,7 +7,7 @@ enum SettingsKey {
     static let lastUpdateCheck = "lastUpdateCheck"
     static let skippedUpdateVersion = "skippedUpdateVersion"
     static let updatedFrom = "updatedFrom"
-    static let menuBar = "menuBar"
+    static let menuBar = "showsInMenuBar"
     static let menuBarShowsSpace = "menuBarShowsSpace"
     static let warnBelowGB = "warnBelowGB"
 }
