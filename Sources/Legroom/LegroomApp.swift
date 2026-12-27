@@ -4,18 +4,20 @@ import SwiftUI
 struct LegroomApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
+    @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "LegroomPage") ?? "") ?? .overview
 
     init() { UserDefaults.standard.register(defaults: [SettingsKey.autoUpdate: true]) }
 
     var body: some Scene {
         Window("Legroom", id: "main") {
-            RootView(model: model)
+            RootView(model: model, page: $page)
                 .frame(minWidth: 820, minHeight: 560)
                 .tint(Theme.accent)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 980, height: 700)
         .commands {
+            SettingsCommands(page: $page)
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
             }
@@ -25,8 +27,22 @@ struct LegroomApp: App {
                     .disabled(model.phase == .scanning)
             }
         }
+    }
+}
 
-        Settings { SettingsView().tint(Theme.accent) }
+/// Settings is a page in the main window, so the menu item and ⌘, go there.
+private struct SettingsCommands: Commands {
+    @Binding var page: Page
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                page = .settings
+                openWindow(id: "main")
+            }
+            .keyboardShortcut(",")
+        }
     }
 }
 
@@ -41,20 +57,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct LegroomBadge: View {
     let size: CGFloat
     var body: some View { Image(nsImage: LegroomLogo.badge(size: size)).accessibilityHidden(true) }
-}
-
-private struct SettingsView: View {
-    @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
-
-    var body: some View {
-        Form {
-            Toggle("Check for updates every day", isOn: $autoUpdate)
-            LabeledContent("Version \(Updater.shared.currentVersion)") {
-                Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .fixedSize(horizontal: false, vertical: true)
-    }
 }

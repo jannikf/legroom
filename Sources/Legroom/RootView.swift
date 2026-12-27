@@ -2,7 +2,9 @@ import SwiftUI
 import LegroomCore
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview, clear, explore
+    case overview, clear, explore, settings
+    /// Settings has its own button beside the tabs.
+    static let tabs: [Page] = [.overview, .clear, .explore]
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
@@ -10,6 +12,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .overview: "Overview"
         case .clear: "Clear out"
         case .explore: "Explore"
+        case .settings: "Settings"
         }
     }
     var symbol: String {
@@ -17,21 +20,29 @@ enum Page: String, CaseIterable, Identifiable {
         case .overview: "chart.pie.fill"
         case .clear: "sparkles"
         case .explore: "folder.fill"
+        case .settings: "gearshape.fill"
         }
     }
 }
 
 struct RootView: View {
     @Bindable var model: AppModel
-    @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "LegroomPage") ?? "") ?? .overview
+    @Binding var page: Page
 
     var body: some View {
         Group {
-            switch model.phase {
-            case .welcome: WelcomeView(model: model)
-            case .scanning: ScanningView(model: model)
-            case .ready: ResultsView(model: model, page: $page)
+            // Settings can be opened before and during a scan. The tabs lead back to it.
+            if model.phase == .ready || page == .settings {
+                ResultsView(model: model, page: $page)
+            } else if model.phase == .scanning {
+                ScanningView(model: model)
+            } else {
+                WelcomeView(model: model)
             }
+        }
+        .onChange(of: model.phase) { _, phase in
+            // A scan started from Settings should show its progress.
+            if phase == .scanning, page == .settings { page = .overview }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.workspace)
@@ -167,6 +178,8 @@ struct ResultsView: View {
                     ExploreView(folder: folder, open: { chosen = $0 }, reveal: model.reveal)
                         .resultPage(.explore, selection: page)
                 }
+                SettingsView()
+                    .resultPage(.settings, selection: page)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -200,6 +213,7 @@ private struct ResultsBanner: View {
         case .overview: roomy ? .roomy : .cramped
         case .clear: .luggage
         case .explore: .folders
+        case .settings: .settings
         }
     }
 
@@ -210,6 +224,7 @@ private struct ResultsBanner: View {
             return "\(usage.free.sizeText) free"
         case .clear: return "Lighten the load"
         case .explore: return "Who packed this?"
+        case .settings: return "Adjust your seat"
         }
     }
 
@@ -233,6 +248,8 @@ private struct ResultsBanner: View {
                             Text("• \(folder.bytes.sizeText)").fixedSize()
                         }
                     }
+                case .settings:
+                    Text("As far as it goes, anyway.")
                 }
             }
             .font(.system(size: 16, weight: .semibold, design: .rounded))
@@ -252,7 +269,7 @@ private struct ResultsNavigation: View {
             Text("Legroom").font(.system(size: 23, weight: .black, design: .rounded))
             Spacer()
             HStack(spacing: 3) {
-                ForEach(Page.allCases) { destination in
+                ForEach(Page.tabs) { destination in
                     let selected = page == destination
                     Button { page = destination } label: {
                         Label(destination.title, systemImage: destination.symbol)
@@ -270,10 +287,22 @@ private struct ResultsNavigation: View {
             .background(Theme.surface, in: .capsule)
             .overlay { Capsule().strokeBorder(Theme.border) }
             Spacer()
-            Button("Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
-                .disabled(model.clearing != nil)
+            Button(model.root == nil ? "Scan my Mac" : "Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
+                .disabled(model.clearing != nil || model.phase == .scanning)
                 .controlSize(.large)
-                .help("Measure the disk again")
+                .help("Measure the disk")
+            Button { page = .settings } label: {
+                Label(Page.settings.title, systemImage: Page.settings.symbol)
+                    .labelStyle(.iconOnly)
+                    .font(.headline)
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(page == .settings ? Theme.cream : Color.primary)
+                    .background(page == .settings ? Theme.pine : Color.clear, in: .circle)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+            .accessibilityAddTraits(page == .settings ? .isSelected : [])
         }
     }
 }

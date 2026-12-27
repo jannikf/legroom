@@ -39,7 +39,7 @@ swiftc Sources/Legroom/LegroomLogo.swift scripts/make-icon.swift -o .build/make-
 
 [Cabin.swift](../Sources/Legroom/Cabin.swift) draws the scenes in SwiftUI. On Overview, the passenger puts on sunglasses and stretches his feet into the next window when at least 20% of the disk is free. Below that he gets the marigold seat from the app icon. This cutoff only changes the illustration and caption. The numbers always come from the scan.
 
-A suitcase on a peach banner marks scanning and Clear out. A folder on a mint banner marks Explore. Narrow windows drop the plane and its flight path first.
+A suitcase on a peach banner marks scanning and Clear out. A folder on a mint banner marks Explore, and a gear on a lavender banner marks Settings. Narrow windows drop the plane and its flight path first.
 
 To preview the two Overview poses with fictional files, run these commands after building the app.
 
@@ -48,10 +48,10 @@ Legroom.app/Contents/MacOS/Legroom -LegroomDemo YES -LegroomPage overview -Legro
 Legroom.app/Contents/MacOS/Legroom -LegroomDemo YES -LegroomPage overview -LegroomSnapshot .build/cramped.png -LegroomCramped YES -LegroomCompact YES -LegroomDark YES
 ```
 
-Other demo pages include `welcome`, `scanning`, `clear` and `explore`.
+Other demo pages include `welcome`, `scanning`, `clear`, `explore` and `settings`.
 
 ## Navigation layout
 
-Overview, Clear out and Explore share one fixed banner above their scrolling content. Keep the dimensions in `ResultsLayout` and put new results pages inside the same container. Changing tabs should preserve the selected folder and each page’s scroll position. Opening a different folder intentionally starts its list at the top.
+Overview, Clear out, Explore and Settings share one fixed banner above their scrolling content. Keep the dimensions in `ResultsLayout` and put new results pages inside the same container. Changing tabs should preserve the selected folder and each page’s scroll position. Opening a different folder intentionally starts its list at the top.
 
-Run `swift test` to check [navigation geometry](../Tests/LegroomLayoutTests/NavigationTests.swift) with demo data. The tests measure the actual SwiftUI frames in an offscreen window. If a shared dimension changes intentionally, check all three pages at the minimum window size before updating the expected measurements.
+Run `swift test` to check [navigation geometry](../Tests/LegroomLayoutTests/NavigationTests.swift) with demo data. The tests measure the actual SwiftUI frames in an offscreen window. If a shared dimension changes intentionally, check all four pages at the minimum window size before updating the expected measurements.
