@@ -58,12 +58,19 @@ public enum Sorter {
             \(choices.map { "\($0.0): \($0.1)" }.joined(separator: "\n"))
             """
 
+        // Xcode 27 renamed this. GitHub builds with an older one.
+        #if compiler(>=6.4)
+        let mostLikely = GenerationOptions(samplingMode: .greedy)
+        #else
+        let mostLikely = GenerationOptions(sampling: .greedy)
+        #endif
+
         func folder(for name: String, contents: String) async throws -> String? {
             // A new session each time: files have nothing to do with each other, and room is short.
             let session = LanguageModelSession(instructions: instructions)
             let prompt = "Sort this file.\nName: \(name.prefix(120))" + (contents.isEmpty ? "" : "\nContents: \(contents)")
             do {
-                return try await session.respond(to: prompt, schema: schema, options: GenerationOptions(samplingMode: .greedy))
+                return try await session.respond(to: prompt, schema: schema, options: mostLikely)
                     .content.value(String.self, forProperty: "folder")
             } catch is CancellationError { throw CancellationError() } catch {
                 try Task.checkCancellation()
