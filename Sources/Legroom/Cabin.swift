@@ -71,16 +71,18 @@ private struct FlightPath: View {
     }
 }
 
-/// Three cabin windows. A single illustration spans the row on the wider banners.
-private struct CabinArt: View {
+/// The panel shows two of the three windows from the main banner.
+struct CabinArt: View {
     let scene: CabinScene
+    var compact = false
 
     var body: some View {
         Canvas { context, size in
-            context.scaleBy(x: size.width / 340, y: size.height / 170)
-            for index in 0..<3 {
+            context.scaleBy(x: size.width / (compact ? 221 : 340), y: size.height / 170)
+            let first = compact && scene != .roomy ? 1 : 0
+            for index in first..<(compact ? first + 2 : 3) {
                 var window = context
-                window.translateBy(x: 12 + CGFloat(index) * 107, y: 21)
+                window.translateBy(x: 12 + CGFloat(index - first) * 107, y: 21)
                 drawWindow(&window, index: index)
             }
         }

@@ -17,12 +17,14 @@ The passenger keeps showing capacity during a scan. Open the panel for progress 
 
 ## Panel
 
-The panel is 320 points wide. Its views are in [MenuBar.swift](../Sources/Legroom/MenuBar.swift).
+The panel is 380 points wide. The boarding pass follows the passenger in the menu bar. Scan, Tidy Downloads and Open Legroom stay above the optional results. Its views are in [MenuBar.swift](../Sources/Legroom/MenuBar.swift).
+
+<img src="images/menu-panel.png" width="250" alt="Roomy cabin"> <img src="images/menu-panel-medium.png" width="250" alt="Cramped cabin"> <img src="images/menu-panel-low.png" width="250" alt="Low space in dark mode">
 
 | Part | When it's shown |
 | --- | --- |
-| Available space, with a bar for used, cleared when needed, and free | Always |
-| Space is running low | Below the limit chosen in Settings |
+| Available space, with a bar for used, cleared when needed, and free | When capacity is available |
+| Space is running low | Under 10% or below the limit chosen in Settings |
 | Scan: not scanned yet or last scan, progress with Cancel, or time of the scan | Always, one of the three |
 | What grew, up to three folders. Opens Overview | After a scan, when something grew |
 | Clear out, with the size of what comes back by itself | After a scan, when there is any |
