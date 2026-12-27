@@ -79,6 +79,43 @@ import Testing
                            "Old.dmg": .bin(.oldInstaller), "New.dmg": .stay, "Screenshot 1.png": .folder("Screenshots")])
     }
 
+    @Test func typesThatSayItAllNeedNoGuessing() throws {
+        let home = try TemporaryHome(), folder = home.path + "/Downloads"
+        for name in ["Sans-Bold.otf", "a1b2.woff2", "Bank box.3mf", "Novel.epub", "Trip.zip", "Other.zip", "SCR-2026.png", "Plan.pdf"] { try write(name, folder + "/" + name) }
+        try write("x", folder + "/Trip/ticket.txt")
+        let tidier = try Tidier(folder: folder, home: home.path)
+        var sorted: [String: TidyItem.Destination] = [:]
+        for item in try tidier.sortedByRules(tidier.looseFiles()) { sorted[item.name] = item.destination }
+        #expect(sorted == ["Sans-Bold.otf": .folder("Fonts"), "a1b2.woff2": .folder("Fonts"), "Bank box.3mf": .folder("3D models"),
+                           "Novel.epub": .folder("Books"), "Trip.zip": .folder("Archives"), "Other.zip": .stay,
+                           "SCR-2026.png": .folder("Screenshots"), "Plan.pdf": .stay])
+    }
+
+    @Test func projectsAreNotPlacesToPutThings() throws {
+        let home = try TemporaryHome(), folder = home.path + "/Downloads"
+        try write("{}", folder + "/site/package.json"); try write("x", folder + "/Travel/x")
+        #expect(try Tidier(folder: folder, home: home.path).existingFolders() == ["Travel"])
+    }
+
+    @Test func ownFoldersHaveToFitTheFile() {
+        let own = ["Architecture, components and roadmap", "Brown Fonts", "Lisbon", "Travel"]
+        #expect(Sorter.ownFolders(own, fitting: "Coat components.xlsx").isEmpty)
+        #expect(Sorter.ownFolders(own, fitting: "Architecture roadmap.pdf") == ["Architecture, components and roadmap"])
+        #expect(Sorter.ownFolders(own, fitting: "Hotel.pdf Your stay in LISBON") == ["Lisbon"])
+        // One of the usual subjects, so it's always a choice already.
+        #expect(Sorter.ownFolders(own, fitting: "Travel plan.pdf").isEmpty)
+    }
+
+    @Test func aSeriesStaysTogether() {
+        func item(_ name: String, _ folder: String?) -> TidyItem { TidyItem(path: "/d/" + name, bytes: 1, destination: folder.map { .folder($0) } ?? .stay) }
+        func sorted(_ items: TidyItem...) -> [TidyItem.Destination] { Sorter.keepingSeriesTogether(items).map(\.destination) }
+        #expect(sorted(item("Policy for a.pdf", "Work"), item("Policy_for_b.pdf", "Work"), item("Policy for c.docx", "Finance"), item("Policy for d.pdf", nil))
+                == Array(repeating: .folder("Work"), count: 4))
+        // An even split settles nothing, and one shared word isn't a series.
+        #expect(sorted(item("Trip to a.pdf", "Travel"), item("Trip to b.pdf", "Food")) == [.folder("Travel"), .folder("Food")])
+        #expect(sorted(item("Policy a.pdf", "Work"), item("Policy.pdf", nil)) == [.folder("Work"), .stay])
+    }
+
     /// Nothing here reaches the real Bin: every case is refused before that.
     @Test func aCopyStaysWhenItsOriginalIsNotTheSameAnyMore() throws {
         let home = try TemporaryHome(), folder = home.path + "/Downloads"

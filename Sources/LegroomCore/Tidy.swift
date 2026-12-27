@@ -97,11 +97,15 @@ public struct Tidier: Sendable {
             step += "/" + part
             var info = stat()
             guard lstat(step, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw .notAllowed }
-            let names = [".git", "package.json", "Package.swift", "Cargo.toml", "Makefile", "pyproject.toml"]
-            if names.contains(where: { FileManager.default.fileExists(atPath: step + "/" + $0) }) { throw .project }
+            if Self.isProject(step) { throw .project }
         }
         self.folder = folder
         self.home = home
+    }
+
+    private static func isProject(_ path: String) -> Bool {
+        [".git", "package.json", "Package.swift", "Cargo.toml", "Makefile", "pyproject.toml"]
+            .contains { FileManager.default.fileExists(atPath: path + "/" + $0) }
     }
 
     private static func isPackage(_ name: String) -> Bool {
@@ -122,11 +126,11 @@ public struct Tidier: Sendable {
         }
     }
 
-    /// Folders that are already here, which files can also go into.
+    /// Folders that are already here, which files can also go into. Projects aren't for storing things in.
     public func existingFolders() -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { name in
             guard Self.isUsable(name) else { return false }
-            return Self.isRealFolder(folder + "/" + name)
+            return Self.isRealFolder(folder + "/" + name) && !Self.isProject(folder + "/" + name)
         }.sorted()
     }
 
@@ -142,7 +146,7 @@ public struct Tidier: Sendable {
             && !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
     }
 
-    /// What plain rules can settle: identical copies, old installers, and media by type.
+    /// What plain rules can settle: identical copies, old installers, unpacked archives, and types that say it all.
     /// Only these rules ever suggest the Bin.
     public func sortedByRules(_ items: [TidyItem], now: Date = .now) throws -> [TidyItem] {
         var items = items
@@ -150,7 +154,11 @@ public struct Tidier: Sendable {
             let item = items[index], days = now.timeIntervalSince1970 - TimeInterval(item.modified)
             if ["dmg", "pkg", "xip", "iso"].contains(item.fileExtension) {
                 items[index].destination = max(0, days) > 30 * 86_400 ? .bin(.oldInstaller) : .stay
-            } else if let folder = Self.mediaFolder(for: item) {
+            } else if Self.typeFolder(item.fileExtension) == "Archives",
+                      Self.isRealFolder(folder + "/" + (item.name as NSString).deletingPathExtension) {
+                // Already unpacked next to it, so it isn't about anything new.
+                items[index].destination = .folder("Archives")
+            } else if let folder = Self.certainFolder(for: item) {
                 items[index].destination = .folder(folder)
             }
         }
@@ -169,16 +177,23 @@ public struct Tidier: Sendable {
         return items
     }
 
-    private static func mediaFolder(for item: TidyItem) -> String? {
+    /// For types that say what a file is, whatever it's called.
+    private static func certainFolder(for item: TidyItem) -> String? {
         let name = item.name.lowercased()
         let isImage = ["jpg", "jpeg", "png", "heic", "gif", "tiff", "webp", "bmp", "raw", "dng", "cr2", "nef", "svg"].contains(item.fileExtension)
         let isVideo = ["mov", "mp4", "m4v", "avi", "mkv", "webm"].contains(item.fileExtension)
-        if isImage || isVideo, ["screenshot", "screen shot", "screen recording", "skærmbillede", "skærmoptagelse", "cleanshot"].contains(where: name.hasPrefix) {
+        if isImage || isVideo, ["screenshot", "screen shot", "screen recording", "skærmbillede", "skærmoptagelse", "cleanshot", "scr-"].contains(where: name.hasPrefix) {
             return "Screenshots"
         }
         if isImage { return "Pictures" }
         if isVideo { return "Videos" }
-        return ["mp3", "m4a", "wav", "aiff", "flac", "aac"].contains(item.fileExtension) ? "Audio" : nil
+        return switch item.fileExtension {
+        case "mp3", "m4a", "wav", "aiff", "flac", "aac": "Audio"
+        case "otf", "ttf", "ttc", "woff", "woff2": "Fonts"
+        case "3mf", "stl", "obj", "step", "stp", "gcode", "f3d", "scad": "3D models"
+        case "epub", "mobi", "azw3": "Books"
+        default: nil
+        }
     }
 
     /// Without Apple Intelligence: by type, which is less useful but never wrong.
@@ -191,14 +206,14 @@ public struct Tidier: Sendable {
         }
     }
 
-    private static func typeFolder(_ fileExtension: String) -> String? {
+    static func typeFolder(_ fileExtension: String) -> String? {
         switch fileExtension {
         case "pdf": "PDFs"
         case "doc", "docx", "pages", "rtf", "odt", "txt", "md": "Documents"
         case "xls", "xlsx", "numbers", "csv", "ods", "tsv": "Spreadsheets"
         case "ppt", "pptx", "key", "odp": "Presentations"
         case "zip", "rar", "7z", "gz", "tar", "tgz": "Archives"
-        case "epub", "mobi": "Books"
+        case "json", "xml", "yaml", "yml", "html", "css", "js", "ts", "py", "sh", "sql", "swift", "log": "Code"
         default: nil
         }
     }

@@ -54,7 +54,7 @@ On first launch, turn on **Full Disk Access** (System Settings → Privacy & Sec
 - Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
 - Moving something to the Bin frees the space once you empty the Bin.
 - Erasing a simulator, removing Docker images and deleting a snapshot can’t be undone. Legroom asks first.
-- Tidying reads file names and first lines on your Mac, with macOS 26 and Apple Intelligence on. Otherwise files are sorted by type. Only identical copies and installers over a month old are suggested for the Bin.
+- Tidying reads file names and first lines on your Mac, with macOS 26 and Apple Intelligence on. Fonts, books, 3D models and media go by type, and so does anything it can’t place. Without Apple Intelligence, everything does. Only identical copies and installers over a month old are suggested for the Bin.
 - Legroom keeps folder sizes from earlier scans, and a list of what you cleared, on your Mac only.
 
 ## Building from source
