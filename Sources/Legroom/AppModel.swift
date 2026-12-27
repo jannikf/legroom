@@ -7,6 +7,8 @@ enum SettingsKey {
     static let lastUpdateCheck = "lastUpdateCheck"
     static let skippedUpdateVersion = "skippedUpdateVersion"
     static let updatedFrom = "updatedFrom"
+    static let menuBar = "menuBar"
+    static let warnBelowGB = "warnBelowGB"
 }
 
 /// The last scan, and what can be done about it.
@@ -33,19 +35,53 @@ final class AppModel {
     private(set) var hasFullDiskAccess = false
     var notice: Notice?
 
+    // What the other pages show. Each is worked out the first time its page is opened.
+    var largeFiles = Loadable<[LargeFile]>.idle
+    var duplicates = Loadable<[DuplicateGroup]>.idle
+    var similar = Loadable<[SimilarPhotos]>.idle
+    var apps = Loadable<AppsPageData>.idle
+    var developer = Loadable<DeveloperPageData>.idle
+
+    /// Things set aside to go to the Bin together.
+    var collected: [CollectedItem] = []
+    var isMoving = false
+
+    var tidy = TidyState.choosing
+    var lastTidy: TidyRecord?
+    @ObservationIgnored var tidyTask: Task<Void, Never>?
+
+    var records: [ScanRecord] = []
+    var growth: [Growth] = []
+    /// The scan "What grew?" compares with.
+    var comparedWith: Date? { didSet { compare() } }
+    var cleared: [ClearedItem] = []
+    var snapshots: [String] = []
+    var warnedAboutSpace = false
+    let archive = Archive()
+
     /// Made-up data, for screenshots. Nothing can be cleared.
-    let isDemo = CommandLine.arguments.contains("-LegroomDemo")
+    let isDemo: Bool
     let home: String
     private var scanTask: Task<Void, Never>?
 
-    init() {
+    init(isDemo: Bool = CommandLine.arguments.contains("-LegroomDemo")) {
+        self.isDemo = isDemo
         home = isDemo ? "/Users/sam" : NSHomeDirectory()
         refreshAccess()
-        if isDemo { showDemo() }
+        if isDemo {
+            showDemo()
+        } else {
+            records = archive.records()
+            cleared = archive.clearedItems()
+            lastTidy = archive.lastTidy()
+            usage = try? VolumeUsage.current()
+            watchFreeSpace()
+        }
     }
 
     /// Asking macOS outright isn't possible, but a file only Full Disk Access opens tells.
     func refreshAccess() {
+        guard !isDemo else { return }
         let descriptor = open(home + "/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
         hasFullDiskAccess = descriptor >= 0
         if descriptor >= 0 { close(descriptor) }
@@ -58,7 +94,7 @@ final class AppModel {
     // MARK: Scanning
 
     func startScan() {
-        guard phase != .scanning, clearing == nil, !isDemo else { return }
+        guard phase != .scanning, clearing == nil, !isMoving, !isDemo else { return }
         refreshAccess()
         phase = .scanning
         scannedFiles = 0
@@ -78,6 +114,8 @@ final class AppModel {
                 try Task.checkCancellation()
                 blocked = scan.blocked
                 try show(scan.root)
+                forgetPages()
+                await remember(scan.root)
             } catch {
                 if !(error is CancellationError) {
                     notice = Notice(title: String(localized: "The scan didn’t finish"), text: error.localizedDescription)
@@ -89,7 +127,9 @@ final class AppModel {
 
     func cancelScan() { scanTask?.cancel() }
 
-    private func show(_ tree: FileNode) throws {
+    func setUsage(_ current: VolumeUsage) { if usage != current { usage = current } }
+
+    func show(_ tree: FileNode) throws {
         let current = try VolumeUsage.current()
         root = tree
         usage = current
@@ -107,7 +147,7 @@ final class AppModel {
     }
 
     func clear(_ finding: Finding) {
-        guard phase == .ready, clearing == nil, !isDemo, let tree = root else { return }
+        guard phase == .ready, clearing == nil, !isMoving, !isDemo, let tree = root else { return }
         let rule = finding.rule
         let open = appsToClose(for: rule)
         guard open.isEmpty else {
@@ -139,6 +179,7 @@ final class AppModel {
 
     private func report(_ outcome: Cleaner.Outcome, freed: Int64, rule: Rule) {
         let size = max(0, freed).sizeText
+        if !outcome.cleared.isEmpty { log(rule.title, bytes: max(0, freed), toBin: rule.action == .bin) }
         if let failure = outcome.failures.sorted(by: { $0.key < $1.key }).first {
             notice = Notice(title: String(localized: "Some of it is still there"),
                             text: String(localized: "\(size) cleared. \((failure.key as NSString).abbreviatingWithTildeInPath): \(failure.value)"))
@@ -156,12 +197,22 @@ final class AppModel {
     }
 
     private func showDemo() {
+        switch UserDefaults.standard.string(forKey: "LegroomPage") {
+        case "welcome": return
+        case "scanning":
+            phase = .scanning
+            scannedFiles = 128_364
+            scannedBytes = 52_600_000_000
+            return
+        default: break
+        }
         let demo = Demo.make(home: home)
         root = demo.scan.root
         blocked = demo.scan.blocked
         usage = demo.usage
         breakdown = Breakdown(scan: demo.scan, usage: demo.usage, home: home)
         findings = Finding.all(in: demo.scan.root, home: home)
+        Demo.fill(self)
         phase = .ready
     }
 }

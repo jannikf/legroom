@@ -50,6 +50,22 @@ private func rule(_ action: Rule.Action, _ paths: String...) -> Rule {
         #expect(scan.root.bytes < 500_000)
     }
 
+    @Test func countsClonesOnceAndAlwaysInTheSameFolder() async throws {
+        let home = try TemporaryHome()
+        let original = try home.file("b/original", bytes: 400_000)
+        try home.file("a/other", bytes: 400_000)
+        for name in ["c", "a"] {
+            try FileManager.default.createDirectory(atPath: home.path + "/" + name, withIntermediateDirectories: true)
+            #expect(clonefile(original, home.path + "/\(name)/clone", 0) == 0)
+        }
+        for _ in 0..<3 {
+            let root = try await DiskScanner(root: home.path, displayRoot: "/x", minimumNodeBytes: 100_000).scan().root
+            #expect((800_000..<900_000).contains(root.bytes))
+            #expect((800_000..<900_000).contains(try #require(root.node(at: "/x/a")).bytes))
+            #expect(root.node(at: "/x/b") == nil && root.node(at: "/x/c") == nil)
+        }
+    }
+
     @Test func countsSparseFilesByWhatTheyUse() async throws {
         let home = try TemporaryHome()
         let file = try home.file("disk.img", bytes: 10)
@@ -155,6 +171,24 @@ private func rule(_ action: Rule.Action, _ paths: String...) -> Rule {
 }
 
 @Suite struct BreakdownTests {
+    @Test func clearableSpaceIsAPartOfItsOwn() {
+        func folder(_ path: String, _ bytes: Int64, _ purgeable: Int64, _ children: [FileNode] = []) -> FileNode {
+            FileNode(name: (path as NSString).lastPathComponent, path: path, bytes: bytes, isDirectory: true, children: children, purgeable: purgeable)
+        }
+        let library = folder("/Users/me/Pictures/P.photoslibrary", 300, 250)
+        let root = folder("/", 500, 250, [folder("/Users", 400, 250, [folder("/Users/me", 400, 250, [folder("/Users/me/Pictures", 310, 250, [library])])])])
+        func breakdown(purgeable: Int64) -> Breakdown {
+            Breakdown(scan: ScanResult(root: root, blocked: []), usage: VolumeUsage(total: 1000, free: 200, dataUsed: 700, purgeable: purgeable), home: "/Users/me")
+        }
+        // The scan found 250 of it; the other 20 is somewhere it couldn't read. Then macOS offers less than was found, or none.
+        for (purgeable, photos, unread) in [(270, 50, 180), (125, 175, 200), (0, 300, 200)] as [(Int64, Int64, Int64)] {
+            let parts = breakdown(purgeable: purgeable)
+            #expect(parts[.photos] == photos && parts[.unread] == unread && parts[.purgeable] == purgeable)
+            #expect(parts.purgeablePhotos == 300 - photos)
+            #expect(Breakdown.Part.allCases.reduce(0) { $0 + parts[$1] } == 1000)
+        }
+    }
+
     @Test func partsAddUpToTheDisk() {
         func folder(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -> FileNode {
             FileNode(name: (path as NSString).lastPathComponent, path: path, bytes: bytes, isDirectory: true, children: children)
@@ -179,5 +213,7 @@ private func rule(_ action: Rule.Action, _ paths: String...) -> Rule {
         let usage = try VolumeUsage.current(path: "/")
         #expect(usage.total > 0 && usage.free > 0 && usage.dataUsed > 0)
         #expect(usage.dataUsed + usage.free <= usage.total)
+        let finder = try #require(URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage)
+        #expect(abs(usage.available - finder) < 1_000_000_000)
     }
 }

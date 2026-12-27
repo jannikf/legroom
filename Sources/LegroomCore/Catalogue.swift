@@ -3,6 +3,16 @@
 /// `.delete` is only for things that come back by themselves. When in doubt, use `.bin`, and
 /// when an app keeps its own books about the files, `.manual`.
 public enum Catalogue {
+    private static let ai: Set = ["claude-vm", "codex-sessions", "codex-images", "lm-studio", "ollama", "huggingface",
+                                  "claude-code", "cursor-cache"]
+    private static let developer: Set = ["npm", "yarn-pnpm", "homebrew", "python", "gradle", "cocoapods-spm", "playwright",
+                                         "derived-data", "device-support", "vscode-cache", "simulators",
+                                         "simulator-runtimes", "docker"]
+
+    static func topic(of id: String) -> Rule.Topic {
+        ai.contains(id) ? .ai : developer.contains(id) ? .developer : .everyday
+    }
+
     private static let chrome = "com.google.Chrome"
 
     public static let rules: [Rule] = [
@@ -67,6 +77,12 @@ public enum Catalogue {
              what: "Updates that apps downloaded and usually have installed already.",
              consequence: "An update that was still waiting is downloaded again."),
 
+        Rule(id: "cursor-cache", title: "Cursor caches", symbol: "chevron.left.forwardslash.chevron.right", action: .delete,
+             paths: ["~/Library/Application Support/Cursor/Cache", "~/Library/Application Support/Cursor/CachedData",
+                     "~/Library/Application Support/Cursor/CachedExtensionVSIXs"],
+             what: "Temporary files and extension installers.",
+             consequence: "Cursor recreates them. Settings and extensions stay.", closeFirst: ["com.todesktop.230313mzl4w4u92"]),
+
         // MARK: Your call
         Rule(id: "claude-vm", title: "Claude's virtual machine", symbol: "sparkles", action: .bin,
              paths: ["~/Library/Application Support/Claude/vm_bundles"],
@@ -86,6 +102,15 @@ public enum Catalogue {
              what: "AI models and datasets downloaded by Python tools.",
              consequence: "They're downloaded again when used. You may have to sign in to Hugging Face again."),
 
+        Rule(id: "ollama", title: "Ollama models", symbol: "cpu", action: .bin,
+             paths: ["~/.ollama/models"],
+             what: "AI models that run on your Mac.",
+             consequence: "You'd have to download the models again to use them.", closeFirst: ["com.electron.ollama"]),
+        Rule(id: "codex-images", title: "Codex images", symbol: "photo", action: .bin,
+             paths: ["~/.codex/generated_images"],
+             what: "Pictures Codex has made for you.",
+             consequence: "Pictures you haven't saved somewhere else are gone once you empty the Bin."),
+
         // MARK: Better done elsewhere
         Rule(id: "photos", title: "Photos library", symbol: "photo.on.rectangle", action: .manual,
              paths: ["~/Pictures/*.photoslibrary"],
@@ -98,7 +123,7 @@ public enum Catalogue {
         Rule(id: "simulators", title: "Simulator devices", symbol: "ipad.and.iphone", action: .manual,
              paths: ["~/Library/Developer/CoreSimulator/Devices"],
              what: "The simulated iPhones, iPads and watches Xcode tests on, with the apps installed on them.",
-             consequence: "In Simulator, choose Device → Erase All Content and Settings for the ones that have grown, or delete them in Xcode → Window → Devices and Simulators. Their apps and test data are lost."),
+             consequence: "Erase them one by one on the Developer page. Their apps and test data are lost."),
         Rule(id: "simulator-runtimes", title: "Simulator systems", symbol: "square.stack.3d.up", action: .manual,
              paths: ["/System/Library/AssetsV2/com_apple_MobileAsset_*SimulatorRuntime"],
              what: "The iOS and watchOS versions the simulators run.",
@@ -106,7 +131,7 @@ public enum Catalogue {
         Rule(id: "docker", title: "Docker", symbol: "cube.box", action: .manual,
              paths: ["~/Library/Containers/com.docker.docker"],
              what: "Docker's virtual disk: images, containers and the data in their volumes.",
-             consequence: "Run `docker system prune` to remove what's unused. Volumes can hold databases, so look before you delete those."),
+             consequence: "The Developer page shows what's in it and can clear unused images and build cache. Volumes can hold databases, so Legroom leaves those alone."),
         Rule(id: "claude-code", title: "Claude Code history", symbol: "sparkles", action: .manual,
              paths: ["~/.claude/projects"],
              what: "Your past Claude Code sessions, and what Claude remembers about each project.",

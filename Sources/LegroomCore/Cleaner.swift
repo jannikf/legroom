@@ -13,6 +13,8 @@ public struct Cleaner: Sendable {
         public var cleared: [String] = []
         /// Path and reason, for everything that's still there.
         public var failures: [String: String] = [:]
+        /// Where things went, for those moved to the Bin.
+        public var placeInBin: [String: String] = [:]
         public init() {}
     }
 

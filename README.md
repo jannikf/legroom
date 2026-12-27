@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="Resources/LegroomLogo.png" width="96" alt="Legroom logo">
-</p>
-
-<h1 align="center">Legroom</h1>
+<h1 align="center">
+  <img src="docs/images/boarding-pass.png" width="800" alt="Legroom — Your Mac deserves an exit row. A passenger in seat 29B peeks over his knees.">
+</h1>
 
 <p align="center">
   <b>See what’s filling your Mac, and clear what you don’t need.</b><br>
@@ -24,6 +22,21 @@
   <img src="docs/images/clear.png" alt="The Clear out page, with each item explained">
 </p>
 
+<p align="center">
+  <img src="docs/images/tidy.png" alt="The Tidy up page, with a suggested folder for each loose file">
+</p>
+
+## What it does
+
+- **Overview.** What fills the disk, what macOS hides, what it clears by itself, and what has grown since an earlier scan.
+- **Clear out.** Caches, AI models, build files and more, each explained. Say how much room you need, and Legroom finds the least painful way there.
+- **Tidy up.** Apple Intelligence suggests a folder for each loose file in Downloads, Documents or any other folder. Nothing moves until you accept, and you can put everything back.
+- **Explore.** Every folder as a list or a map, with an explanation of the ones it knows.
+- **Large and old files, duplicates and similar photos.** Collect what you don’t want from any page, then move it all to the Bin together. Your Photos library isn’t touched.
+- **Apps.** Remove an app with its leftovers, and find what deleted apps left behind.
+- **Developer.** Simulators one by one, the `node_modules` of old projects, and Docker’s images and build cache.
+- **Menu bar.** Free space at a glance and a warning when it runs low. Off until you turn it on in Settings.
+
 ## Install
 
 There’s no published version yet. Until there is, [build it from source](#building-from-source).
@@ -34,9 +47,13 @@ On first launch, turn on **Full Disk Access** (System Settings → Privacy & Sec
 
 ## Good to know
 
-- Sizes can add up to more than the disk uses. macOS lets copies of a file share their data, and each copy is counted in full.
+- **Available** is the same figure as in Finder: what’s free now, plus what macOS clears by itself when something needs the room. Legroom shows the two apart. The second part is often photos that are also in iCloud.
+- Copies that share their data on disk are counted once, in the folder that comes first alphabetically. If one was changed afterwards, both count in full, as macOS doesn’t say how much they still share.
 - Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
 - Moving something to the Bin frees the space once you empty the Bin.
+- Erasing a simulator, removing Docker images and deleting a snapshot can’t be undone. Legroom asks first.
+- Tidying reads file names and first lines on your Mac, with macOS 26 and Apple Intelligence on. Otherwise files are sorted by type. Only identical copies and installers over a month old are suggested for the Bin.
+- Legroom keeps folder sizes from earlier scans, and a list of what you cleared, on your Mac only.
 
 ## Building from source
 

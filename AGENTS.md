@@ -4,6 +4,7 @@ A Mac app that shows what fills the disk and helps clear it. Read `docs/plan.md`
 
 - `Sources/LegroomCore` measures, explains and clears, without any interface. `Sources/Legroom` is the app.
 - Anything that deletes goes through `Cleaner`, and every change to it needs a test. Never loosen its checks to make something work.
+- Moving files goes through `Tidier`, with the same care: never overwrite, and always leave a record that undoes it. Apple Intelligence only picks folders; it never suggests removing anything.
 - A new `.delete` rule has to be something that comes back by itself. When unsure, use `.bin` or `.manual`.
 - The text in a rule is a promise to the user: check that it's true.
 - `Updater.swift` follows Finito's (`FinitoMac/App/Updater.swift`). Carry fixes across.

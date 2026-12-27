@@ -17,24 +17,27 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 - [x] Clearing, with checks right before every path is touched
 - [x] Explore folders by size
 - [x] Check for Updates, with the same mechanism as Finito and Blink
+- [x] What has grown since an earlier scan, and a history of what was cleared
+- [x] “I need 20 GB”: the least painful way to get there
+- [x] A map of any folder, with explanations
+- [x] A collector for things picked on any page; they only ever go to the Bin
+- [x] Large and old files, duplicates, similar photos
+- [x] Removing apps with their leftovers, and leftovers of deleted apps
+- [x] Simulators one by one, `node_modules`, Docker’s images and build cache
+- [x] Space macOS manages, and local snapshots
+- [x] A menu bar item that warns when space is running out
+- [x] Tidy up: Apple Intelligence suggests folders for loose files, with undo
 - [ ] Tried on a real Mac, with and without Full Disk Access
 - [ ] Release secrets added, first release published
 
-## 0.2: closer to the source
-
-- Simulators one by one, with when each was last used, erased through `simctl`
-- Docker’s own breakdown of images, containers and volumes
-- Large files and old downloads
-- Duplicate folders, such as a download that’s also in a project
-
 ## Later
 
-- What has grown since the last scan
-- A menu bar item that warns when space is running out
+- Duplicate folders as one item, such as a download that’s also in a project
 - Danish
 
 ## Not planned
 
+- Malware scanning
 - “Speed up your Mac”, memory cleaning or scare messages
 - Clearing in the background without asking
 - The Mac App Store, as its sandbox rules out scanning the whole disk

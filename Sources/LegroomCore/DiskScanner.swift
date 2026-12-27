@@ -30,8 +30,9 @@ public struct ScanResult: Sendable {
 /// Measures a folder tree by the space it takes on disk, not by file length: a sparse disk image
 /// counts for what it uses, and a file that only exists in iCloud counts for nothing.
 ///
-/// It stays on one volume, never follows symlinks and counts a hard-linked file once. Files that
-/// share data through APFS cloning are counted in full each, as macOS doesn't tell them apart.
+/// It stays on one volume, never follows symlinks and counts files that are the same data on disk
+/// once: hard links, and clones. A clone that was changed afterwards still counts in full, as macOS
+/// doesn't say which other file it shares the rest with.
 public struct DiskScanner: Sendable {
     /// Where all of a Mac's own files live. Starting here covers every folder exactly once.
     public static let dataVolume = "/System/Volumes/Data"
@@ -49,24 +50,20 @@ public struct DiskScanner: Sendable {
     }
 
     private final class Shared: Sendable {
-        struct FileID: Hashable { let device: Int32, inode: UInt64 }
         let device: Int32
         let progress: ScanProgress
         let blocked = Mutex<[String]>([])
-        let hardLinks = Mutex<Set<FileID>>([])
+        let sharedData = Mutex(SharedData())
 
         init(device: Int32, progress: ScanProgress) {
             self.device = device
             self.progress = progress
         }
-
-        func isFirstSighting(_ info: stat) -> Bool {
-            hardLinks.withLock { $0.insert(FileID(device: info.st_dev, inode: info.st_ino)).inserted }
-        }
     }
 
     private struct Listing {
         var bytes: Int64 = 0
+        var purgeable: Int64 = 0
         var largeFiles: [FileNode] = []
         var folders: [String] = []
     }
@@ -80,13 +77,14 @@ public struct DiskScanner: Sendable {
         let shared = Shared(device: info.st_dev, progress: progress)
         let name = displayRoot == "/" ? "Macintosh HD" : (displayRoot as NSString).lastPathComponent
         let tree = try await measure(root, shown: displayRoot, name: name, depth: 0, shared)
-        return ScanResult(root: tree, blocked: shared.blocked.withLock { $0.sorted() })
+        let exact = shared.sharedData.withLock { $0 }.countedOnce(in: tree, minimum: minimumNodeBytes)
+        return ScanResult(root: exact, blocked: shared.blocked.withLock { $0.sorted() })
     }
 
     private func measure(_ path: String, shown: String, name: String, depth: Int, _ shared: Shared) async throws -> FileNode {
         guard depth < parallelDepth else { return try measureSerially(path, shown: shown, name: name, shared) }
         let listing = try list(path, shown: shown, shared)
-        var bytes = listing.bytes
+        var bytes = listing.bytes, purgeable = listing.purgeable
         var children = listing.largeFiles
         try await withThrowingTaskGroup(of: FileNode.self) { group in
             for folder in listing.folders {
@@ -96,22 +94,24 @@ public struct DiskScanner: Sendable {
             }
             for try await node in group {
                 bytes += node.bytes
+                purgeable += node.purgeable
                 if node.bytes >= minimumNodeBytes { children.append(node) }
             }
         }
-        return FileNode(name: name, path: shown, bytes: bytes, isDirectory: true, children: children)
+        return FileNode(name: name, path: shown, bytes: bytes, isDirectory: true, children: children, purgeable: purgeable)
     }
 
     private func measureSerially(_ path: String, shown: String, name: String, _ shared: Shared) throws -> FileNode {
         let listing = try list(path, shown: shown, shared)
-        var bytes = listing.bytes
+        var bytes = listing.bytes, purgeable = listing.purgeable
         var children = listing.largeFiles
         for folder in listing.folders {
             let node = try measureSerially(path + "/" + folder, shown: join(shown, folder), name: folder, shared)
             bytes += node.bytes
+            purgeable += node.purgeable
             if node.bytes >= minimumNodeBytes { children.append(node) }
         }
-        return FileNode(name: name, path: shown, bytes: bytes, isDirectory: true, children: children)
+        return FileNode(name: name, path: shown, bytes: bytes, isDirectory: true, children: children, purgeable: purgeable)
     }
 
     /// Reads one folder. It's closed again before its subfolders are read, so a deep tree
@@ -139,11 +139,22 @@ public struct DiskScanner: Sendable {
                 continue
             }
             files += 1
-            if info.st_mode & S_IFMT == S_IFREG, info.st_nlink > 1, !shared.isFirstSighting(info) { continue }
             let bytes = Int64(info.st_blocks) * 512
+            guard bytes > 0 else { continue }
+            var purgeable: Int64 = 0
+            if info.st_mode & S_IFMT == S_IFREG {
+                let traits = FileTraits(name, in: descriptor)
+                if traits.isPurgeable { purgeable = bytes }
+                let key = traits.clone.map(SharedData.Key.clone) ?? (info.st_nlink > 1 ? .hardLink(info.st_ino) : nil)
+                if let key {
+                    let copy = SharedData.Copy(path: join(shown, name), bytes: bytes, purgeable: purgeable)
+                    shared.sharedData.withLock { $0.copies[key, default: []].append(copy) }
+                }
+            }
             result.bytes += bytes
+            result.purgeable += purgeable
             if bytes >= minimumNodeBytes {
-                result.largeFiles.append(FileNode(name: name, path: join(shown, name), bytes: bytes, isDirectory: false))
+                result.largeFiles.append(FileNode(name: name, path: join(shown, name), bytes: bytes, isDirectory: false, purgeable: purgeable))
             }
         }
         shared.progress.add(files: files, bytes: result.bytes)
