@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - name: Test
+        run: swift test
+
+      - name: Build Legroom.app
+        # No signing identity on the runner, so build.sh signs ad-hoc. Fine for a build check.
+        run: ./build.sh
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --strict Legroom.app
+          plutil -lint Legroom.app/Contents/Info.plist

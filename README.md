@@ -1,0 +1,61 @@
+<p align="center">
+  <img src="Resources/LegroomLogo.png" width="96" alt="Legroom logo">
+</p>
+
+<h1 align="center">Legroom</h1>
+
+<p align="center">
+  <b>See what’s filling your Mac, and clear what you don’t need.</b><br>
+  Native, fast, private. No account, no cloud, no tracking.
+</p>
+
+<p align="center">
+  <img src="docs/images/overview.png" alt="Legroom's overview: free space, a bar showing what fills the disk, and the largest items">
+</p>
+
+## Why Legroom
+
+- **It explains.** Not just “12 GB in `vm_bundles`”, but what it is, whether it can go, and what you’d lose.
+- **It’s honest about gaps.** When macOS won’t let it read something, Legroom says how much is missing instead of leaving you guessing.
+- **It’s careful.** Only things that rebuild themselves are deleted outright. Anything you might miss goes to the Bin. Photos, chats and Docker data are left alone, with directions for clearing them properly.
+- **It’s quick.** Millions of files are measured in seconds, by the space they really take on disk.
+
+<p align="center">
+  <img src="docs/images/clear.png" alt="The Clear out page, with each item explained">
+</p>
+
+## Install
+
+There’s no published version yet. Until there is, [build it from source](#building-from-source).
+
+Published versions will be signed and notarized, and keep themselves up to date. **Legroom → Check for Updates…** checks right away.
+
+On first launch, turn on **Full Disk Access** (System Settings → Privacy & Security). Without it, macOS hides Photos, Messages, Mail and device backups, which are often the largest things on a Mac.
+
+## Good to know
+
+- Sizes can add up to more than the disk uses. macOS lets copies of a file share their data, and each copy is counted in full.
+- Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
+- Moving something to the Bin frees the space once you empty the Bin.
+
+## Building from source
+
+Requires macOS 15 or later and Swift 6 (Xcode or the Command Line Tools).
+
+```bash
+./build.sh            # builds Legroom.app in the project folder
+./build.sh install    # builds, copies to /Applications and restarts Legroom
+swift test            # tests the scanner, the catalogue and the cleaner
+```
+
+Local builds are marked as development builds, so the updater never replaces them on its own.
+
+### Teaching Legroom something new
+
+Everything it recognises is a rule in [`Catalogue.swift`](Sources/LegroomCore/Catalogue.swift): the folder, what it is, and what happens when it’s cleared. Tests make sure rules stay specific and never overlap.
+
+### Releases
+
+Write `docs/release-notes/<version>.md`, then **Actions → Release → Run workflow** with that version. The workflow signs Legroom with a Developer ID, notarizes it with Apple and publishes it as a GitHub Release. Installed copies find it within a day. The secrets it needs are listed at the top of `.github/workflows/release.yml`.
+
+See [the plan](docs/plan.md) for what’s next.

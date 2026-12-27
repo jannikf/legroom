@@ -1,0 +1,167 @@
+import AppKit
+import LegroomCore
+import Observation
+
+enum SettingsKey {
+    static let autoUpdate = "autoUpdate"
+    static let lastUpdateCheck = "lastUpdateCheck"
+    static let skippedUpdateVersion = "skippedUpdateVersion"
+    static let updatedFrom = "updatedFrom"
+}
+
+/// The last scan, and what can be done about it.
+@MainActor @Observable
+final class AppModel {
+    enum Phase { case welcome, scanning, ready }
+
+    struct Notice: Identifiable {
+        let id = UUID()
+        let title: String
+        let text: String
+    }
+
+    private(set) var phase = Phase.welcome
+    private(set) var root: FileNode?
+    private(set) var blocked: [String] = []
+    private(set) var breakdown: Breakdown?
+    private(set) var usage: VolumeUsage?
+    private(set) var findings: [Finding] = []
+    private(set) var scannedFiles = 0
+    private(set) var scannedBytes: Int64 = 0
+    /// The rule being cleared right now.
+    private(set) var clearing: Rule.ID?
+    private(set) var hasFullDiskAccess = false
+    var notice: Notice?
+
+    /// Made-up data, for screenshots. Nothing can be cleared.
+    let isDemo = CommandLine.arguments.contains("-LegroomDemo")
+    let home: String
+    private var scanTask: Task<Void, Never>?
+
+    init() {
+        home = isDemo ? "/Users/sam" : NSHomeDirectory()
+        refreshAccess()
+        if isDemo { showDemo() }
+    }
+
+    /// Asking macOS outright isn't possible, but a file only Full Disk Access opens tells.
+    func refreshAccess() {
+        let descriptor = open(home + "/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
+        hasFullDiskAccess = descriptor >= 0
+        if descriptor >= 0 { close(descriptor) }
+    }
+
+    func openFullDiskAccessSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+    }
+
+    // MARK: Scanning
+
+    func startScan() {
+        guard phase != .scanning, clearing == nil, !isDemo else { return }
+        refreshAccess()
+        phase = .scanning
+        scannedFiles = 0
+        scannedBytes = 0
+        let progress = ScanProgress()
+        scanTask = Task {
+            let ticker = Task {
+                while !Task.isCancelled {
+                    scannedFiles = progress.files
+                    scannedBytes = progress.bytes
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+            }
+            defer { ticker.cancel() }
+            do {
+                let scan = try await DiskScanner().scan(progress: progress)
+                try Task.checkCancellation()
+                blocked = scan.blocked
+                try show(scan.root)
+            } catch {
+                if !(error is CancellationError) {
+                    notice = Notice(title: String(localized: "The scan didn’t finish"), text: error.localizedDescription)
+                }
+                phase = root == nil ? .welcome : .ready
+            }
+        }
+    }
+
+    func cancelScan() { scanTask?.cancel() }
+
+    private func show(_ tree: FileNode) throws {
+        let current = try VolumeUsage.current()
+        root = tree
+        usage = current
+        breakdown = Breakdown(scan: ScanResult(root: tree, blocked: blocked), usage: current, home: home)
+        findings = Finding.all(in: tree, home: home)
+        phase = .ready
+    }
+
+    // MARK: Clearing
+
+    /// Names of the apps that have to be closed before this can be cleared.
+    func appsToClose(for rule: Rule) -> [String] {
+        rule.closeFirst.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
+            .compactMap(\.localizedName)
+    }
+
+    func clear(_ finding: Finding) {
+        guard phase == .ready, clearing == nil, !isDemo, let tree = root else { return }
+        let rule = finding.rule
+        let open = appsToClose(for: rule)
+        guard open.isEmpty else {
+            notice = Notice(title: String(localized: "Quit \(open.formatted()) first"),
+                            text: String(localized: "It’s using these files right now."))
+            return
+        }
+        clearing = rule.id
+        let nodes = finding.nodes
+        Task {
+            defer { clearing = nil }
+            let (outcome, updated) = await Self.clear(nodes, rule: rule, tree: tree)
+            do { try show(updated) } catch { phase = .ready }
+            report(outcome, freed: tree.bytes - updated.bytes, rule: rule)
+        }
+    }
+
+    /// Clears, then measures what's left instead of assuming it all went.
+    @concurrent
+    private static func clear(_ nodes: [FileNode], rule: Rule, tree: FileNode) async -> (Cleaner.Outcome, FileNode) {
+        let outcome = Cleaner().clear(nodes.map(\.path), for: rule)
+        var updated = tree
+        for node in nodes {
+            let left = try? await DiskScanner(root: node.path, displayRoot: node.path).scan().root
+            updated = updated.updating(node.path, with: left)
+        }
+        return (outcome, updated)
+    }
+
+    private func report(_ outcome: Cleaner.Outcome, freed: Int64, rule: Rule) {
+        let size = max(0, freed).sizeText
+        if let failure = outcome.failures.sorted(by: { $0.key < $1.key }).first {
+            notice = Notice(title: String(localized: "Some of it is still there"),
+                            text: String(localized: "\(size) cleared. \((failure.key as NSString).abbreviatingWithTildeInPath): \(failure.value)"))
+        } else if rule.action == .bin {
+            notice = Notice(title: String(localized: "Moved to the Bin"),
+                            text: String(localized: "The space is freed when you empty the Bin. Until then you can put it back."))
+        } else {
+            notice = Notice(title: String(localized: "\(size) cleared"), text: rule.consequence)
+        }
+    }
+
+    func reveal(_ path: String) {
+        guard !isDemo else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    private func showDemo() {
+        let demo = Demo.make(home: home)
+        root = demo.scan.root
+        blocked = demo.scan.blocked
+        usage = demo.usage
+        breakdown = Breakdown(scan: demo.scan, usage: demo.usage, home: home)
+        findings = Finding.all(in: demo.scan.root, home: home)
+        phase = .ready
+    }
+}
