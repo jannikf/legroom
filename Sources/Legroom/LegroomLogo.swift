@@ -35,7 +35,39 @@ enum LegroomLogo {
 
         let pine = NSColor(srgbRed: 27/255, green: 120/255, blue: 90/255, alpha: 1)
         c.saveGState()
-        if !relaxed {
+        if relaxed {
+            // Elbows out, hands tucked behind the head.
+            c.translateBy(x: 49, y: 45)
+            c.rotate(by: -0.14)
+            c.translateBy(x: -50, y: -38)
+            c.setLineCap(.round)
+            c.setLineJoin(.round)
+            for mirror in [false, true] {
+                c.saveGState()
+                if mirror {
+                    c.translateBy(x: 100, y: 0)
+                    c.scaleBy(x: -1, y: 1)
+                }
+                c.setStrokeColor(cream.cgColor)
+                c.setLineWidth(12)
+                c.move(to: CGPoint(x: 31, y: 76))
+                c.addLine(to: CGPoint(x: 5, y: 36))
+                c.addLine(to: CGPoint(x: 36, y: 23))
+                c.strokePath()
+                c.setStrokeColor(marigold.cgColor)
+                c.setLineWidth(22)
+                c.move(to: CGPoint(x: 20, y: 60))
+                c.addLine(to: CGPoint(x: 36, y: 86))
+                c.strokePath()
+                c.restoreGState()
+            }
+            rect(marigold, 18, 69, 64, 78, 26)
+            rect(cream, 40, 54, 20, 25, 10)
+            c.translateBy(x: 50, y: 38)
+            c.rotate(by: -0.09)
+            c.scaleBy(x: 0.71, y: 0.71)
+            c.translateBy(x: -50, y: -41)
+        } else {
             rect(pine, 11, 51, 78, 61, 24)
             rect(cream, 41, 43, 18, 15, 7.5)
             c.translateBy(x: 50, y: 5)
@@ -63,8 +95,6 @@ enum LegroomLogo {
             rect(ink, 53, 38, 24, 17, 8)
             rect(ink, 41, 60, 18, 9, 5)
             rect(cream, 40, 57, 20, 7, 3)
-            rect(marigold, 6, 75, 88, 44, 22)
-            rect(cream, 40, 70, 20, 14, 7)
         } else {
             for x: CGFloat in [35, 65] {
                 let width: CGFloat = small ? 10 : 8

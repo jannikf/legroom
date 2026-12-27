@@ -160,7 +160,7 @@ private struct MenuTicket: View {
                             Label("Space is running low", systemImage: "exclamationmark.triangle.fill")
                                 .font(.callout.bold())
                         } else {
-                            Text(passenger == .high ? "Even your socks got a window seat." : "Your knees have met your chin.")
+                            Text(passenger == .high ? "Full recline. Zero knee drama." : "Your knees have met your chin.")
                                 .font(.callout.weight(.medium))
                                 .fixedSize(horizontal: false, vertical: true)
                         }

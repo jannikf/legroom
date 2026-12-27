@@ -79,7 +79,7 @@ struct CabinArt: View {
     var body: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / (compact ? 221 : 340), y: size.height / 170)
-            let first = compact && scene != .roomy ? 1 : 0
+            let first = compact ? 1 : 0
             for index in first..<(compact ? first + 2 : 3) {
                 var window = context
                 window.translateBy(x: 12 + CGFloat(index - first) * 107, y: 21)
@@ -104,8 +104,9 @@ struct CabinArt: View {
             switch scene {
             case .cramped, .roomy:
                 context.withCGContext { cg in
-                    cg.translateBy(x: 0, y: 18)
-                    cg.scaleBy(x: 0.9, y: 0.9)
+                    let scale: CGFloat = scene == .roomy ? 0.71 : 0.9
+                    cg.translateBy(x: 45 - 50 * scale, y: 18)
+                    cg.scaleBy(x: scale, y: scale)
                     LegroomLogo.drawPassenger(cg, relaxed: scene == .roomy)
                 }
             case .luggage, .folders:
@@ -134,20 +135,6 @@ struct CabinArt: View {
         }
         cloud(left ? -28 : 12, left ? 95 : 86, Theme.sky)
         cloud(left ? 15 : -36, left ? 108 : 111, .white)
-        if left && scene == .roomy {
-            // Even the passenger's socks have a window seat.
-            for x: CGFloat in [17, 50] {
-                var foot = context
-                foot.translateBy(x: x, y: x == 17 ? 54 : 65)
-                foot.rotate(by: .degrees(17))
-                foot.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: 24, height: 85), cornerRadius: 12),
-                          with: .color(Theme.cream))
-                for y: CGFloat in [18, 26] {
-                    foot.fill(Path(CGRect(x: 0, y: y, width: 24, height: 4)), with: .color(Theme.peach))
-                }
-                foot.fill(Path(CGRect(x: -2, y: 37, width: 28, height: 60)), with: .color(Theme.ink))
-            }
-        }
     }
 
     private func drawBag(_ context: inout GraphicsContext, folder: Bool) {
