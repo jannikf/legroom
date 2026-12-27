@@ -26,6 +26,7 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 - [x] Simulators one by one, `node_modules`, Docker’s images and build cache
 - [x] Space macOS manages, and local snapshots
 - [x] A menu bar item that warns when space is running out
+- [x] Tidy up: Apple Intelligence suggests folders for loose files, with undo
 - [ ] Tried on a real Mac, with and without Full Disk Access
 - [ ] Release secrets added, first release published
 

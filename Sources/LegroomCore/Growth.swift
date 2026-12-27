@@ -110,6 +110,19 @@ public struct Archive: Sendable {
         scans.appending(path: "\(Int(date.timeIntervalSince1970 * 1000)).json")
     }
 
+    private var tidied: URL { folder.appending(path: "Tidied.json") }
+
+    /// The last tidying that can still be undone.
+    public func lastTidy() -> TidyRecord? {
+        try? JSONDecoder().decode(TidyRecord.self, from: Data(contentsOf: tidied))
+    }
+
+    public func keep(_ record: TidyRecord?) throws {
+        guard let record else { try? FileManager.default.removeItem(at: tidied); return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(record).write(to: tidied, options: .atomic)
+    }
+
     public func clearedItems() -> [ClearedItem] {
         (try? JSONDecoder().decode([ClearedItem].self, from: Data(contentsOf: cleared))) ?? []
     }

@@ -12,7 +12,7 @@ struct LoadingPage<Value: Sendable, Content: View>: View {
         Group {
             switch state {
             case .loaded(let value):
-                ScrollView { content(value).padding(24) }
+                ResultsScrollView { content(value) }
             case .failed(let reason):
                 ContentUnavailableView("That didn’t work", systemImage: "exclamationmark.triangle", description: Text(reason))
             case .idle, .loading:
@@ -126,7 +126,7 @@ struct CollectorBar: View {
             Text(model.collectedBytes.sizeText).font(.headline).monospacedDigit()
             Spacer()
             Button("Empty the collector") { model.collected = [] }
-            Button("Review…") { reviewing = true }.buttonStyle(.borderedProminent)
+            Button("Review…") { reviewing = true }.buttonStyle(CabinButtonStyle())
         }
         .disabled(model.isMoving)
         .padding(.horizontal, 24).padding(.vertical, 12)

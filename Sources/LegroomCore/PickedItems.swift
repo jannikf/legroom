@@ -79,7 +79,9 @@ extension Cleaner {
         for path in Self.withoutNested(paths) where path != first {
             do {
                 try checkPicked(path)
-                try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+                var place: NSURL?
+                try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &place)
+                outcome.placeInBin[path] = place?.path
                 outcome.cleared.append(path)
             } catch let refusal as PickRefusal {
                 outcome.failures[path] = refusal.explanation

@@ -4,10 +4,11 @@ import LegroomCore
 /// A made-up disk (`-LegroomDemo YES`), so screenshots never show anyone's real files.
 enum Demo {
     static func make(home: String) -> (scan: ScanResult, usage: VolumeUsage) {
+        let cramped = UserDefaults.standard.bool(forKey: "LegroomCramped")
         let sizes: [(String, Double)] = [
             ("/Applications/Xcode.app", 11), ("/Applications/Final Cut Pro.app", 6.2), ("/Applications/Figma.app", 0.9),
             (home + "/Pictures/Photos Library.photoslibrary", 118),
-            (home + "/Movies/Summer film", 21), (home + "/Documents/Archive", 9.4), (home + "/Downloads/Installers", 7.7),
+            (home + "/Movies/Summer film", cramped ? 141 : 21), (home + "/Documents/Archive", 9.4), (home + "/Downloads/Installers", 7.7),
             (home + "/.npm/_cacache", 6.8), (home + "/.lmstudio/models", 14.2),
             (home + "/Library/Developer/Xcode/DerivedData", 12.6), (home + "/Library/Developer/CoreSimulator/Devices", 24.1),
             (home + "/Library/Developer/Xcode/iOS DeviceSupport", 7.2),
@@ -28,7 +29,8 @@ enum Demo {
         }
         let root = build("/", sizes.map { ($0.0.split(separator: "/").map(String.init), $0.1) })
         return (ScanResult(root: root, blocked: [home + "/Library/Calendars", home + "/Library/Mail"]),
-                VolumeUsage(total: 494_000_000_000, free: 120_000_000_000, dataUsed: root.bytes + 9_000_000_000, purgeable: 45_000_000_000))
+                VolumeUsage(total: 494_000_000_000, free: cramped ? 21_000_000_000 : 120_000_000_000,
+                            dataUsed: root.bytes + 9_000_000_000, purgeable: cramped ? 42_000_000_000 : 45_000_000_000))
     }
 
     @MainActor static func fill(_ model: AppModel) {
@@ -66,6 +68,18 @@ enum Demo {
                         Growth(path: home + "/Downloads", before: 9_900_000_000, now: 7_700_000_000)]
         model.cleared = [ClearedItem(title: "npm cache", bytes: 5_100_000_000, toBin: false, date: ago(7)),
                          ClearedItem(title: "Old Game", bytes: 8_700_000_000, toBin: true, date: ago(20))]
+        func loose(_ name: String, _ mb: Double, _ destination: TidyItem.Destination) -> TidyItem {
+            TidyItem(path: home + "/Downloads/" + name, bytes: Int64(mb * 1e6), destination: destination)
+        }
+        if UserDefaults.standard.bool(forKey: "LegroomTidied") {
+            model.tidy = .suggested(TidyPlan(folder: home + "/Downloads", items: [
+                loose("Boarding pass CPH-LIS.pdf", 0.3, .folder("Travel")), loose("Hotel Lisboa confirmation.pdf", 0.2, .folder("Travel")),
+                loose("Payslip November.pdf", 0.1, .folder("Finance")), loose("budget 2026.xlsx", 0.4, .folder("Finance")), loose("Tax return 2025.pdf", 0.9, .folder("Finance")),
+                loose("IMG_4021.HEIC", 3.1, .folder("Pictures")), loose("wing-again.jpg", 2.8, .folder("Pictures")),
+                loose("Payslip November (1).pdf", 0.1, .bin(.copy(of: "Payslip November.pdf"))), loose("Affinity.dmg", 1200, .bin(.oldInstaller)),
+                loose("asdf.pdf", 0.6, .stay),
+            ], existing: ["Pictures"], usedAI: true, isSynced: false))
+        }
         if UserDefaults.standard.bool(forKey: "LegroomCollect") {
             model.collected = [CollectedItem(path: home + "/Downloads/Day 2.mov", bytes: 4_200_000_000)]
         }
@@ -76,6 +90,8 @@ enum Demo {
         guard CommandLine.arguments.contains("-LegroomDemo"),
               let file = UserDefaults.standard.string(forKey: "LegroomSnapshot") else { return }
         if UserDefaults.standard.bool(forKey: "LegroomDark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        let compact = UserDefaults.standard.bool(forKey: "LegroomCompact")
+        NSApp.windows.first(where: \.isVisible)?.setContentSize(compact ? NSSize(width: 820, height: 560) : NSSize(width: 1080, height: 800))
         Task {
             try? await Task.sleep(for: .seconds(2))
             if let view = NSApp.windows.first(where: \.isVisible)?.contentView?.superview,

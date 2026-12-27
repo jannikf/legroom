@@ -46,6 +46,10 @@ final class AppModel {
     var collected: [CollectedItem] = []
     var isMoving = false
 
+    var tidy = TidyState.choosing
+    var lastTidy: TidyRecord?
+    @ObservationIgnored var tidyTask: Task<Void, Never>?
+
     var records: [ScanRecord] = []
     var growth: [Growth] = []
     /// The scan "What grew?" compares with.
@@ -56,11 +60,12 @@ final class AppModel {
     let archive = Archive()
 
     /// Made-up data, for screenshots. Nothing can be cleared.
-    let isDemo = CommandLine.arguments.contains("-LegroomDemo")
+    let isDemo: Bool
     let home: String
     private var scanTask: Task<Void, Never>?
 
-    init() {
+    init(isDemo: Bool = CommandLine.arguments.contains("-LegroomDemo")) {
+        self.isDemo = isDemo
         home = isDemo ? "/Users/sam" : NSHomeDirectory()
         refreshAccess()
         if isDemo {
@@ -68,6 +73,7 @@ final class AppModel {
         } else {
             records = archive.records()
             cleared = archive.clearedItems()
+            lastTidy = archive.lastTidy()
             usage = try? VolumeUsage.current()
             watchFreeSpace()
         }
@@ -75,6 +81,7 @@ final class AppModel {
 
     /// Asking macOS outright isn't possible, but a file only Full Disk Access opens tells.
     func refreshAccess() {
+        guard !isDemo else { return }
         let descriptor = open(home + "/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
         hasFullDiskAccess = descriptor >= 0
         if descriptor >= 0 { close(descriptor) }
@@ -190,6 +197,15 @@ final class AppModel {
     }
 
     private func showDemo() {
+        switch UserDefaults.standard.string(forKey: "LegroomPage") {
+        case "welcome": return
+        case "scanning":
+            phase = .scanning
+            scannedFiles = 128_364
+            scannedBytes = 52_600_000_000
+            return
+        default: break
+        }
         let demo = Demo.make(home: home)
         root = demo.scan.root
         blocked = demo.scan.blocked

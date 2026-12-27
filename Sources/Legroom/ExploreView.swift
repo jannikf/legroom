@@ -3,35 +3,31 @@ import SwiftUI
 
 struct ExploreView: View {
     let model: AppModel
-    /// Starts in the home folder.
-    @State private var chosen: String?
+    let folder: FileNode
+    let open: (String) -> Void
     @AppStorage("exploreAsMap") private var asMap = false
 
     var body: some View {
-        if let root = model.root {
-            let folder = root.node(at: chosen ?? model.home) ?? root
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Breadcrumbs(path: folder.path) { chosen = $0 }
-                    Picker("View", selection: $asMap) {
-                        Label("List", systemImage: "list.bullet").tag(false)
-                        Label("Map", systemImage: "square.grid.3x1.below.line.grid.1x2").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Breadcrumbs(path: folder.path, open: open)
+                Picker("View", selection: $asMap) {
+                    Text("List").tag(false)
+                    Text("Map").tag(true)
                 }
-                .padding(.horizontal, 24).padding(.vertical, 12)
-                Divider()
-                if let guide = FolderGuide.explanation(for: folder.path, home: model.home) {
-                    FolderExplanation(title: guide.title, text: guide.text)
-                    Divider()
-                }
-                if asMap {
-                    DiskMap(folder: folder) { chosen = $0 }.padding(24)
-                } else {
-                    FolderList(folder: folder, model: model) { chosen = $0 }
-                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            .padding(.horizontal, ResultsLayout.inset)
+            if let guide = FolderGuide.explanation(for: folder.path, home: model.home) {
+                FolderExplanation(title: guide.title, text: guide.text)
+            }
+            if asMap {
+                DiskMap(folder: folder, open: open)
+                    .padding(.horizontal, ResultsLayout.inset).padding(.bottom, ResultsLayout.inset)
+            } else {
+                FolderList(folder: folder, model: model, open: open)
             }
         }
     }
@@ -46,7 +42,7 @@ private struct FolderExplanation: View {
             Text(title).font(.headline)
             Text(LocalizedStringKey(text)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 24).padding(.vertical, 12)
+        .padding(.horizontal, ResultsLayout.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -77,6 +73,8 @@ private struct Breadcrumbs: View {
                 }
             }
         }
+        .defaultScrollAnchor(.trailing, for: .initialOffset)
+        .id(path)
         .scrollIndicators(.never)
     }
 }
@@ -87,25 +85,27 @@ private struct FolderList: View {
     let open: (String) -> Void
 
     var body: some View {
-        List {
-            ForEach(folder.children) { node in
-                HStack(spacing: 10) {
-                    FolderRow(name: node.name, bytes: node.bytes, largest: folder.children[0].bytes,
-                              isFolder: node.isDirectory, canOpen: !node.children.isEmpty) { open(node.path) }
-                    CollectButton(model: model, path: node.path, bytes: node.bytes)
+        ResultsScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(folder.children) { node in
+                    HStack(spacing: 10) {
+                        FolderRow(name: node.name, bytes: node.bytes, largest: folder.children[0].bytes,
+                                  isFolder: node.isDirectory, canOpen: !node.children.isEmpty) { open(node.path) }
+                        CollectButton(model: model, path: node.path, bytes: node.bytes)
+                    }
+                    .contextMenu { Button("Show in Finder") { model.reveal(node.path) } }
+                    Divider()
                 }
-                .contextMenu { Button("Show in Finder") { model.reveal(node.path) } }
-            }
-            if folder.smallItemsBytes > 0 {
-                HStack {
-                    Text("Smaller items")
-                    Spacer()
-                    Text(folder.smallItemsBytes.sizeText).monospacedDigit()
+                if folder.smallItemsBytes > 0 {
+                    HStack {
+                        Text("Smaller items")
+                        Spacer()
+                        Text(folder.smallItemsBytes.sizeText).monospacedDigit()
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
             }
         }
-        .scrollContentBackground(.hidden)
         .id(folder.path)
     }
 }
@@ -118,21 +118,33 @@ private struct FolderRow: View {
     let canOpen: Bool
     let open: () -> Void
 
+    private var icon: CabinIcon {
+        guard isFolder else { return CabinIcon(symbol: "doc.fill", color: Theme.sky) }
+        switch name {
+        case "Pictures": return CabinIcon(symbol: "photo.fill", color: Theme.sky)
+        case "Library": return CabinIcon(symbol: "books.vertical.fill", color: Theme.lavender)
+        case "Movies": return CabinIcon(symbol: "film.fill", color: Theme.peach)
+        case "Documents": return CabinIcon(symbol: "doc.on.doc.fill", color: Theme.mint)
+        case "Downloads": return CabinIcon(symbol: "arrow.down.circle.fill", color: Theme.sky)
+        default: return CabinIcon(symbol: "folder.fill", color: Theme.marigold)
+        }
+    }
+
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: isFolder ? "folder.fill" : "doc").foregroundStyle(Theme.accent).frame(width: 20)
+                icon
                 Text(name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 GeometryReader { geometry in
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.accent)
+                    Capsule().fill(Theme.accent)
                         .frame(width: max(2, geometry.size.width * CGFloat(bytes) / CGFloat(max(1, largest))))
                 }
-                .frame(width: 180, height: 10)
+                .frame(width: 200, height: 10).background(Theme.track, in: .capsule)
                 Text(bytes.sizeText).monospacedDigit().frame(width: 80, alignment: .trailing)
                 Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary).opacity(canOpen ? 1 : 0)
             }
             .contentShape(.rect)
-            .padding(.vertical, 3)
+            .padding(.vertical, 8)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)
