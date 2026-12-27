@@ -17,7 +17,7 @@ final class Updater {
 
     /// Only a Developer ID build of Legroom from our team, notarized by Apple, is accepted.
     nonisolated private static let requirement = """
-        anchor apple generic and identifier "app.legroom.Legroom" \
+        anchor apple generic and identifier "app.legroom.mac" \
         and certificate leaf[subject.OU] = "\(teamID)" \
         and certificate 1[field.1.2.840.113635.100.6.2.6] exists \
         and certificate leaf[field.1.2.840.113635.100.6.1.13] exists \
