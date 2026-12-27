@@ -97,14 +97,13 @@ enum PageSection: CaseIterable, Identifiable {
 
 struct RootView: View {
     @Bindable var model: AppModel
-    @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "LegroomPage") ?? "") ?? .overview
 
     var body: some View {
         Group {
             switch model.phase {
             case .welcome: WelcomeView(model: model)
             case .scanning: ScanningView(model: model)
-            case .ready: ResultsView(model: model, page: $page)
+            case .ready: ResultsView(model: model, page: $model.page)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

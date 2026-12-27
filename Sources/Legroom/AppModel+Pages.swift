@@ -320,15 +320,17 @@ extension AppModel {
 }
 
 enum SpaceWarning {
-    static func askPermission() {
-        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
-    }
-
     static func send(available: Int64, cause: Growth?) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(available.sizeText) left on your Mac")
         content.body = cause.map { String(localized: "\(($0.path as NSString).lastPathComponent) grew by \($0.change.sizeText) between your last scans.") }
             ?? String(localized: "Open Legroom to see what’s taking the space.")
-        Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "low-space", content: content, trigger: nil)) }
+        let request = UNNotificationRequest(identifier: "low-space", content: content, trigger: nil)
+        Task {
+            // Asked the first time there's something to say. After that macOS remembers the answer.
+            let center = UNUserNotificationCenter.current()
+            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
+            try? await center.add(request)
+        }
     }
 }

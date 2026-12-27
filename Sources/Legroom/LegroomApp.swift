@@ -5,9 +5,11 @@ import SwiftUI
 struct LegroomApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
-    @AppStorage(SettingsKey.menuBar) private var menuBar = false
+    @AppStorage(SettingsKey.menuBar) private var menuBar = true
 
-    init() { UserDefaults.standard.register(defaults: [SettingsKey.autoUpdate: true, SettingsKey.warnBelowGB: 20]) }
+    init() {
+        UserDefaults.standard.register(defaults: [SettingsKey.autoUpdate: true, SettingsKey.warnBelowGB: 20, SettingsKey.menuBar: true])
+    }
 
     var body: some Scene {
         Window("Legroom", id: "main") {
@@ -29,11 +31,11 @@ struct LegroomApp: App {
         }
 
         MenuBarExtra(isInserted: $menuBar) {
-            MenuBarContent(model: model)
+            MenuBarPanel(model: model)
         } label: {
-            Image(systemName: model.isLowOnSpace ? "exclamationmark.triangle.fill" : "internaldrive")
-                .accessibilityLabel("Legroom")
+            MenuBarLabel(status: MenuBarStatus(model))
         }
+        .menuBarExtraStyle(.window)
 
         Settings { SettingsView().tint(Theme.accent) }
     }
@@ -56,7 +58,8 @@ struct LegroomBadge: View {
 
 private struct SettingsView: View {
     @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
-    @AppStorage(SettingsKey.menuBar) private var menuBar = false
+    @AppStorage(SettingsKey.menuBar) private var menuBar = true
+    @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
     @AppStorage(SettingsKey.warnBelowGB) private var warnBelow = 20
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -64,8 +67,9 @@ private struct SettingsView: View {
         Form {
             Section {
                 Toggle("Show in the menu bar", isOn: $menuBar)
-                    .onChange(of: menuBar) { _, on in if on { SpaceWarning.askPermission() } }
-                Picker("Warn when free space drops below", selection: $warnBelow) {
+                Toggle("Show available space beside the icon", isOn: $showsSpace)
+                    .disabled(!menuBar)
+                Picker("Warn when available space drops below", selection: $warnBelow) {
                     ForEach([10, 20, 50, 100], id: \.self) { Text("\($0) GB").tag($0) }
                 }
                 .disabled(!menuBar)

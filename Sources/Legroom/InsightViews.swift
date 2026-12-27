@@ -140,27 +140,3 @@ struct HistoryView: View {
         }
     }
 }
-
-struct MenuBarContent: View {
-    let model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        if let usage = model.usage { Text("\(usage.available.sizeText) available of \(usage.total.sizeText)") }
-        if let cause = model.likelyCause {
-            Text("\((cause.path as NSString).lastPathComponent) grew by \(cause.change.sizeText)")
-        }
-        Divider()
-        Button("Open Legroom") { open() }
-        Button("Scan Again") { open(); model.startScan() }.disabled(model.phase == .scanning)
-        Divider()
-        Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
-        SettingsLink { Text("Settings…") }
-        Button("Quit Legroom") { NSApp.terminate(nil) }
-    }
-
-    private func open() {
-        openWindow(id: "main")
-        NSApp.activate()
-    }
-}
