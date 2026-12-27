@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Overpacked</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#C4F9D9"/><stop offset="1" stop-color="#50CDAD"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<g transform="rotate(-7 50 50)">
+<path fill="#062F28" d="M12 82V39Q12 32 19 32H36L45 37H81Q88 34 88 41V82Z"/>
+<path d="M41 60L35 27M61 59L72 23" stroke="#FFF8E0" stroke-width="15"/>
+<path d="M27 32L26 20L46 15Q56 24 42 28L42 31ZM63 25L68 11L91 14Q93 24 80 25Z" fill="#062F28"/>
+<path d="M30 40L42 38M62 32L75 36" stroke="#FF693D" stroke-width="4"/>
+<path fill="#D7860A" d="M10 49H90V78Q90 88 80 88H20Q10 88 10 78Z"/>
+<rect fill="#FFBC33" x="9" y="45" width="82" height="39" rx="8"/>
+<path d="M34 61L41 65L34 69M66 61L59 65L66 69M46 72H54" fill="none" stroke="#062F28" stroke-width="4"/>
+</g>
+</g></svg>

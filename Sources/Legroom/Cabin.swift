@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The passenger gets the exit row when at least a fifth of the disk is free.
 enum CabinScene {
-    case cramped, roomy, luggage, folders
+    case cramped, roomy, luggage, folders, settings
 
     var backdrop: Color {
         switch self {
@@ -10,6 +10,7 @@ enum CabinScene {
         case .roomy: Theme.sky
         case .luggage: Theme.peach
         case .folders: Theme.mint
+        case .settings: Theme.lavender
         }
     }
 }
@@ -107,6 +108,9 @@ private struct CabinArt: View {
                 }
             case .luggage, .folders:
                 drawBag(&context, folder: scene == .folders)
+            case .settings:
+                context.draw(Text(Image(systemName: "gearshape.fill")).font(.system(size: 54)).foregroundStyle(Theme.marigold),
+                             at: CGPoint(x: 45, y: 59))
             }
         } else {
             drawSky(&context, left: index == 0)

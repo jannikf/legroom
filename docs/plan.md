@@ -26,7 +26,8 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 - [x] Simulators one by one, `node_modules`, Docker’s images and build cache
 - [x] Space macOS manages, and local snapshots
 - [x] A menu bar panel, with a warning when space is running out
-- [ ] The design of the menu bar icon and panel ([what it needs](menu-bar.md))
+- [x] [Passenger menu bar icon](menu-bar.md) with three storage levels
+- [ ] The design of the menu bar panel
 - [x] Tidy up: Apple Intelligence suggests folders for loose files, with undo
 - [ ] Tried on a real Mac, with and without Full Disk Access
 - [ ] Release secrets added, first release published

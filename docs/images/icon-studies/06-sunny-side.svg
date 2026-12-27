@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Sunny side</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#FFF9DF"/><stop offset="1" stop-color="#FFDFA6"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<rect x="15" y="8" width="70" height="87" rx="34" fill="#D5A673"/>
+<rect x="15" y="5" width="70" height="87" rx="34" fill="#FFFEF5"/>
+<clipPath id="window"><rect x="21" y="11" width="58" height="75" rx="28"/></clipPath>
+<g clip-path="url(#window)">
+<path d="M20 10H80V87H20Z" fill="#58B6F4"/>
+<circle cx="50" cy="52" r="26" fill="#FFBC33"/>
+<g transform="rotate(-8 50 50)">
+<path fill="#191D35" d="M25 43H75V47H72Q71 64 53 53L51 47H49L47 53Q29 64 28 47H25Z"/>
+<path d="M45 59Q50 65 55 59" stroke="#191D35" stroke-width="3" fill="none"/>
+</g>
+<path fill="white" d="M16 67Q34 55 43 71Q50 65 59 68Q71 55 84 63V95H15Z"/>
+</g>
+</g></svg>

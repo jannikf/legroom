@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Blue jeans</title>
+<defs><clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath></defs>
+<g clip-path="url(#tile)" fill="#063026" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="#F5B833"/>
+<rect x="11" y="51" width="78" height="61" rx="24" fill="#1B785A"/><rect x="41" y="43" width="18" height="19" rx="8" fill="#FFF7DB"/>
+<g transform="translate(50 5) rotate(0) scale(0.86) translate(-50 -6)">
+<path d="M13 49V37Q13 6 44 6H56Q87 6 87 37V49Z"/>
+<rect x="9" y="39" width="82" height="15" rx="7.5" fill="#FFF7DB"/>
+<rect x="19" y="20" width="62" height="56" rx="24" fill="#FFF7DB"/>
+<rect x="0" y="0" width="50" height="16" rx="8" transform="translate(21 16) rotate(-9.17)"/>
+<path d="M27.5 39.5H42.5M57.5 39.5H72.5M44.5 63.5H55.5" stroke="#063026" stroke-width="5"/>
+<path d="M35 41V49M65 41V49" stroke="#063026" stroke-width="8"/>
+</g>
+
+<path fill="#103E5A" d="M6 104V69Q6 49 25 49Q42 49 43 65L46 104Z"/>
+<path fill="#19658D" d="M11 102L10 65C10 46 39 46 39 65L42 102Z"/>
+<path d="M16 64Q18 56 26 56M34 70L25 73M33 76L28 77" fill="none" stroke="#6CC3DB" stroke-width="3"/>
+<path d="M6 67L7 78Q8 86 14 84L21 80" fill="none" stroke="#FFF7DB" stroke-width="8"/>
+<g transform="translate(100 0) scale(-1 1)">
+<path fill="#103E5A" d="M6 104V69Q6 49 25 49Q42 49 43 65L46 104Z"/>
+<path fill="#19658D" d="M11 102L10 65C10 46 39 46 39 65L42 102Z"/>
+<path d="M16 64Q18 56 26 56M34 70L25 73M33 76L28 77" fill="none" stroke="#6CC3DB" stroke-width="3"/>
+<path d="M6 67L7 78Q8 86 14 84L21 80" fill="none" stroke="#FFF7DB" stroke-width="8"/></g>
+</g></svg>

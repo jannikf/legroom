@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Legroom Air</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#FF7D4C"/><stop offset="1" stop-color="#E8372F"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<g transform="translate(1 0) scale(.92 1) skewX(-15)">
+<path fill="#FFF8E0" d="M43 14H66V59H103L91 80H43Z"/>
+<path d="M72 52H102L108 42H72Z" fill="#FFBC33"/>
+<path d="M72 35H107L111 28H72Z" fill="#191D35"/>
+<path fill="#191D35" d="M43 84H89L85 90H43Z"/>
+</g>
+</g></svg>

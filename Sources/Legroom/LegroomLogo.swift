@@ -1,6 +1,6 @@
 import AppKit
 
-/// Seat 29B. A passenger peeking over two knees.
+/// Seat 29B. Bear Hug, with both arms wrapped around the knees.
 enum LegroomLogo {
     static let marigold = NSColor(srgbRed: 0.96, green: 0.72, blue: 0.20, alpha: 1)
     static let ink = NSColor(srgbRed: 0.025, green: 0.19, blue: 0.15, alpha: 1)
@@ -33,6 +33,16 @@ enum LegroomLogo {
             c.fillPath()
         }
 
+        let pine = NSColor(srgbRed: 27/255, green: 120/255, blue: 90/255, alpha: 1)
+        c.saveGState()
+        if !relaxed {
+            rect(pine, 11, 51, 78, 61, 24)
+            rect(cream, 41, 43, 18, 15, 7.5)
+            c.translateBy(x: 50, y: 5)
+            c.scaleBy(x: 0.76, y: 0.76)
+            c.translateBy(x: -50, y: -6)
+        }
+
         // Hair, ears and face.
         c.saveGState()
         c.clip(to: CGRect(x: 0, y: 0, width: 100, height: 49))
@@ -62,14 +72,44 @@ enum LegroomLogo {
                 rect(ink, x - 10, 37, 20, small ? 7 : 5, 2.5)
             }
             rect(ink, 42, 61, 16, small ? 7 : 5, 3)
-            // Both knees run off the edge. Leave a clear gap under the mouth.
-            rect(ink, -5, 59, 45, 74, 22.5)
-            rect(ink, 60, 59, 45, 74, 22.5)
-            if !small {
-                for x: CGFloat in [9, 16, 23, 77, 84, 91] {
-                    rect(cream, x - 2.5, 60, 5, 11, 2.5)
-                }
+        }
+        c.restoreGState()
+        guard !relaxed else { return }
+
+        // Draw the same knee and arm on both sides of the centre line.
+        for mirror in [false, true] {
+            c.saveGState()
+            if mirror {
+                c.translateBy(x: 100, y: 0)
+                c.scaleBy(x: -1, y: 1)
             }
+            c.setLineCap(.round)
+            c.setFillColor(ink.cgColor)
+            c.move(to: CGPoint(x: 18, y: 105))
+            c.addLine(to: CGPoint(x: 14, y: 57))
+            c.addCurve(to: CGPoint(x: 44, y: 54), control1: CGPoint(x: 12, y: 36),
+                       control2: CGPoint(x: 42, y: 36))
+            c.addLine(to: CGPoint(x: 49, y: 105))
+            c.fillPath()
+            if !small {
+                c.setStrokeColor(pine.cgColor)
+                c.setLineWidth(3.5)
+                c.move(to: CGPoint(x: 22, y: 56))
+                c.addQuadCurve(to: CGPoint(x: 30, y: 50), control: CGPoint(x: 23, y: 50))
+                c.strokePath()
+                c.setLineWidth(4)
+                c.move(to: CGPoint(x: 25, y: 91))
+                c.addLine(to: CGPoint(x: 38, y: 89))
+                c.strokePath()
+            }
+            c.setStrokeColor(cream.cgColor)
+            c.setLineWidth(11)
+            c.move(to: CGPoint(x: 11, y: 59))
+            c.addQuadCurve(to: CGPoint(x: 20, y: 81), control: CGPoint(x: 4, y: 81))
+            c.addLine(to: CGPoint(x: 41, y: 78))
+            c.strokePath()
+            rect(cream, 33, 70, 15, 15, 7)
+            c.restoreGState()
         }
     }
 }

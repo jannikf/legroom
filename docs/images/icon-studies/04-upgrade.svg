@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Upgrade</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#164C43"/><stop offset="1" stop-color="#062F28"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<g transform="rotate(-8 50 50)">
+<path fill="#31896A" d="M15 22L44 12Q53 9 54 21L57 48L84 54V70L63 87L22 79Z"/>
+<path fill="#94E4BE" d="M17 19L43 10Q51 7 52 16L55 48L31 60Z"/>
+<path d="M29 56L55 44L79 50Q92 54 83 62L64 74L28 67Z" fill="#FFF8E0"/>
+<path fill="#FFBC33" d="M13 27Q12 17 21 17H27Q35 17 36 27L40 56L60 61Q68 63 68 72V78Q68 88 57 86L28 81Q20 80 19 70Z"/>
+<path d="M70 7Q71 21 84 23Q72 25 70 39Q68 25 56 23Q68 21 70 7" fill="#FFF8E0"/>
+</g>
+</g></svg>

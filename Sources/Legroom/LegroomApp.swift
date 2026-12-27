@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 
 @main
@@ -12,14 +11,16 @@ struct LegroomApp: App {
     }
 
     var body: some Scene {
+        @Bindable var model = model
         Window("Legroom", id: "main") {
-            RootView(model: model)
+            RootView(model: model, page: $model.page)
                 .frame(minWidth: 820, minHeight: 560)
                 .tint(Theme.accent)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 980, height: 700)
         .commands {
+            SettingsCommands(page: $model.page)
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
             }
@@ -33,11 +34,25 @@ struct LegroomApp: App {
         MenuBarExtra(isInserted: $menuBar) {
             MenuBarPanel(model: model)
         } label: {
-            MenuBarLabel(status: MenuBarStatus(model))
+            MenuBarLabel(usage: model.usage)
         }
         .menuBarExtraStyle(.window)
+    }
+}
 
-        Settings { SettingsView().tint(Theme.accent) }
+/// Settings is a page in the main window, so the menu item and ⌘, go there.
+private struct SettingsCommands: Commands {
+    @Binding var page: Page
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                page = .settings
+                openWindow(id: "main")
+            }
+            .keyboardShortcut(",")
+        }
     }
 }
 
@@ -54,39 +69,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct LegroomBadge: View {
     let size: CGFloat
     var body: some View { Image(nsImage: LegroomLogo.badge(size: size)).accessibilityHidden(true) }
-}
-
-private struct SettingsView: View {
-    @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
-    @AppStorage(SettingsKey.menuBar) private var menuBar = true
-    @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
-    @AppStorage(SettingsKey.warnBelowGB) private var warnBelow = 20
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Show in the menu bar", isOn: $menuBar)
-                Toggle("Show available space beside the icon", isOn: $showsSpace)
-                    .disabled(!menuBar)
-                Picker("Warn when available space drops below", selection: $warnBelow) {
-                    ForEach([10, 20, 50, 100], id: \.self) { Text("\($0) GB").tag($0) }
-                }
-                .disabled(!menuBar)
-                Toggle("Open Legroom at login", isOn: $opensAtLogin)
-                    .disabled(!menuBar)
-                    .onChange(of: opensAtLogin) { _, on in
-                        do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch {}
-                        opensAtLogin = SMAppService.mainApp.status == .enabled
-                    }
-            }
-            Toggle("Check for updates every day", isOn: $autoUpdate)
-            LabeledContent("Version \(Updater.shared.currentVersion)") {
-                Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .fixedSize(horizontal: false, vertical: true)
-    }
 }

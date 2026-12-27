@@ -306,7 +306,7 @@ extension AppModel {
     func watchFreeSpace() {
         Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(300))
+                try? await Task.sleep(for: .seconds(60))
                 guard let self else { return }
                 if let current = try? VolumeUsage.current() { setUsage(current) }
                 guard UserDefaults.standard.bool(forKey: SettingsKey.menuBar) else { continue }

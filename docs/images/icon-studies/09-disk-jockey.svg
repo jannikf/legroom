@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Disk jockey</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#FFDF70"/><stop offset="1" stop-color="#FFBA36"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<path fill="#E16C29" d="M10 49A40 40 0 0 0 90 49V53A40 40 0 0 1 10 53Z"/>
+<path fill="#062F28" d="M50 9A40 40 0 1 0 90 49H50Z"/>
+<path fill="#FFF8E0" d="M56 4A40 40 0 0 1 96 44H56Z"/>
+<path d="M26 40V48M39 40V48" stroke="#FFF8E0" stroke-width="5.5"/>
+<path d="M26 59Q41 79 64 62" fill="none" stroke="#FFF8E0" stroke-width="5"/>
+<circle cx="69" cy="59" r="3" fill="#FFF8E0"/>
+</g></svg>

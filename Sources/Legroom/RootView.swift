@@ -2,7 +2,7 @@ import SwiftUI
 import LegroomCore
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview, clear, tidy, explore, large, duplicates, similar, apps, developer, history
+    case overview, clear, tidy, explore, large, duplicates, similar, apps, developer, history, settings
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
@@ -17,6 +17,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .apps: "Apps"
         case .developer: "Developer"
         case .history: "History"
+        case .settings: "Settings"
         }
     }
 
@@ -33,6 +34,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .apps: "Frequent flyers"
         case .developer: "Crew only"
         case .history: "Left at the gate"
+        case .settings: "Adjust your seat"
         }
     }
 
@@ -47,12 +49,14 @@ enum Page: String, CaseIterable, Identifiable {
         case .apps: "And what the others left in the seat pocket."
         case .developer: "Simulators, dependencies and Docker."
         case .history: "What you’ve cleared so far."
+        case .settings: "As far as it goes, anyway."
         }
     }
 
     var scene: CabinScene {
         switch self {
         case .overview: .cramped
+        case .settings: .settings
         case .tidy, .explore, .similar, .history: .folders
         case .clear, .large, .duplicates, .apps, .developer: .luggage
         }
@@ -97,14 +101,22 @@ enum PageSection: CaseIterable, Identifiable {
 
 struct RootView: View {
     @Bindable var model: AppModel
+    @Binding var page: Page
 
     var body: some View {
         Group {
-            switch model.phase {
-            case .welcome: WelcomeView(model: model)
-            case .scanning: ScanningView(model: model)
-            case .ready: ResultsView(model: model, page: $model.page)
+            // Settings can be opened before and during a scan. The tabs lead back to it.
+            if model.phase == .ready || page == .settings {
+                ResultsView(model: model, page: $page)
+            } else if model.phase == .scanning {
+                ScanningView(model: model)
+            } else {
+                WelcomeView(model: model)
             }
+        }
+        .onChange(of: model.phase) { _, phase in
+            // A scan started from Settings should show its progress.
+            if phase == .scanning, page == .settings { page = .overview }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.workspace)
@@ -270,6 +282,7 @@ private struct SectionPage: View {
             }
             Group {
                 switch page {
+                case .settings: SettingsView()
                 case .tidy: TidyView(model: model)
                 case .large: LargeFilesView(model: model)
                 case .duplicates: DuplicatesView(model: model)
@@ -345,7 +358,7 @@ private struct ResultsNavigation: View {
     @Binding var page: Page
 
     var body: some View {
-        // In a narrow window only the current section keeps its name.
+        // Keep every tab the same width when the selection changes.
         ViewThatFits(in: .horizontal) {
             bar(compact: false)
             bar(compact: true)
@@ -359,8 +372,8 @@ private struct ResultsNavigation: View {
             Spacer(minLength: 8)
             HStack(spacing: 3) {
                 ForEach(PageSection.allCases) { section in
-                    SectionTab(section: section, selected: PageSection(of: page) == section, compact: compact) {
-                        if PageSection(of: page) != section { page = section.pages[0] }
+                    SectionTab(section: section, selected: page != .settings && PageSection(of: page) == section, compact: compact) {
+                        if page == .settings || PageSection(of: page) != section { page = section.pages[0] }
                     }
                 }
             }
@@ -370,9 +383,21 @@ private struct ResultsNavigation: View {
             Spacer(minLength: 8)
             Button("Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
                 .fixedSize()
-                .disabled(model.clearing != nil || model.isMoving)
+                .disabled(model.clearing != nil || model.isMoving || model.phase == .scanning)
                 .controlSize(.large)
                 .help("Measure the disk again")
+            Button { page = .settings } label: {
+                Label(Page.settings.title, systemImage: "gearshape.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.headline)
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(page == .settings ? Theme.cream : Color.primary)
+                    .background(page == .settings ? Theme.pine : Color.clear, in: .circle)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+            .accessibilityAddTraits(page == .settings ? .isSelected : [])
         }
         .frame(height: 44)
     }
@@ -388,7 +413,7 @@ private struct SectionTab: View {
         Button(action: open) {
             HStack(spacing: 6) {
                 Image(systemName: section.symbol)
-                if selected || !compact { Text(section.title).fixedSize() }
+                if !compact { Text(section.title).fixedSize() }
             }
             .font(.headline)
             .padding(.horizontal, 12).frame(height: 34)

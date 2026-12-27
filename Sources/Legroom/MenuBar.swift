@@ -61,21 +61,18 @@ extension AppModel {
 
 /// The icon itself. macOS draws it in one colour, so its states have to differ in shape.
 struct MenuBarLabel: View {
-    let status: MenuBarStatus
+    let usage: VolumeUsage?
     @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
-
-    private var symbol: String {
-        if case .scanning = status.stage { return "arrow.triangle.2.circlepath" }
-        return status.isLow ? "exclamationmark.triangle.fill" : "internaldrive"
-    }
+    @AppStorage(SettingsKey.warnBelowGB) private var warnBelow = 20
 
     var body: some View {
+        let passenger = PassengerStatus(usage: usage, warnBelowGB: warnBelow)
         HStack(spacing: 4) {
-            Image(systemName: symbol)
-            if showsSpace, let usage = status.usage { Text(usage.available.sizeText).monospacedDigit() }
+            Image(nsImage: passenger.icon)
+            if showsSpace, let usage { Text(usage.available.sizeText).monospacedDigit() }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(status.isLow ? "Legroom, space is running low" : "Legroom")
+        .accessibilityLabel("Legroom — \(passenger.title)")
     }
 }
 
@@ -103,7 +100,7 @@ struct MenuBarPanel: View {
                 MenuRow(title: "Open Legroom", symbol: "macwindow") { open(nil) }
             }
             Divider()
-            MenuFooter()
+            MenuFooter { open(.settings) }
         }
         .padding(16)
         .frame(width: 320)
@@ -112,7 +109,7 @@ struct MenuBarPanel: View {
 
     /// The first scan without Full Disk Access makes macOS ask about folders, so the welcome page explains that first.
     private func scan() {
-        if model.root == nil, !model.hasFullDiskAccess { open(nil) } else { model.startScan() }
+        if model.root == nil, !model.hasFullDiskAccess { open(.overview) } else { model.startScan() }
     }
 
     private func open(_ page: Page?) {
@@ -227,9 +224,11 @@ private struct MenuRow: View {
 }
 
 private struct MenuFooter: View {
+    let settings: () -> Void
+
     var body: some View {
         HStack {
-            SettingsLink { Text("Settings…") }
+            Button("Settings…", action: settings)
             Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Knees together</title>
+<defs><clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath></defs>
+<g clip-path="url(#tile)" fill="#063026" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="#F5B833"/>
+<rect x="11" y="51" width="78" height="61" rx="24" fill="#1B785A"/><rect x="41" y="43" width="18" height="16" rx="8" fill="#FFF7DB"/>
+<g transform="translate(50 5) rotate(0) scale(0.82) translate(-50 -6)">
+<path d="M13 49V37Q13 6 44 6H56Q87 6 87 37V49Z"/>
+<rect x="9" y="39" width="82" height="15" rx="7.5" fill="#FFF7DB"/>
+<rect x="19" y="20" width="62" height="56" rx="24" fill="#FFF7DB"/>
+<rect x="0" y="0" width="50" height="16" rx="8" transform="translate(21 16) rotate(-9.17)"/>
+<path d="M27.5 39.5H42.5M57.5 39.5H72.5M44.5 63.5H55.5" stroke="#063026" stroke-width="5"/>
+<path d="M35 41V49M65 41V49" stroke="#063026" stroke-width="8"/>
+</g>
+
+<path d="M9 101L14 69C15 49 45 48 47 68L49 104Z"/>
+<path d="M23 68Q24 61 32 61" fill="none" stroke="#1B785A" stroke-width="4"/>
+<path d="M10 67Q7 87 24 84L45 82" fill="none" stroke="#FFF7DB" stroke-width="11"/>
+<path d="M26 94L39 92" stroke="#1B785A" stroke-width="4"/>
+<g transform="translate(100 0) scale(-1 1)">
+<path d="M9 101L14 69C15 49 45 48 47 68L49 104Z"/>
+<path d="M23 68Q24 61 32 61" fill="none" stroke="#1B785A" stroke-width="4"/>
+<path d="M10 67Q7 87 24 84L45 82" fill="none" stroke="#FFF7DB" stroke-width="11"/>
+<path d="M26 94L39 92" stroke="#1B785A" stroke-width="4"/></g>
+<rect x="38" y="75" width="24" height="15" rx="7" fill="#FFF7DB"/>
+<path d="M49 80L57 83M47 85L54 87" stroke="#1B785A" stroke-width="2.3"/>
+</g></svg>

@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/images/boarding-pass.png" width="800" alt="Legroom — Your Mac deserves an exit row. A passenger in seat 29B peeks over his knees.">
+  <img src="docs/images/boarding-pass.png" width="800" alt="Legroom — Your Mac deserves an exit row. A passenger in seat 29B hugs his knees.">
 </h1>
 
 <p align="center">
@@ -36,6 +36,8 @@
 - **Apps.** Remove an app with its leftovers, and find what deleted apps left behind.
 - **Developer.** Simulators one by one, the `node_modules` of old projects, and Docker’s images and build cache.
 - **Menu bar.** Available space, what grew, and shortcuts to clearing and tidying, with a warning when space runs low. Legroom stays there when you close its window; turn it off in Settings.
+
+The [menu bar passenger](docs/menu-bar.md) wears sunglasses when there’s plenty of room. Below 20% available, he loses the shades. Below 10% or your chosen warning limit, he squints and an exclamation mark appears.
 
 ## Install
 

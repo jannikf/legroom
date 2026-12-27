@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Frequent flyer</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#678DFF"/><stop offset="1" stop-color="#254CC9"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<g transform="translate(7 5) scale(.89) rotate(-14 50 50)">
+<path fill="#173889" d="M12 43H46L55 53C84 52 92 69 86 84H12Z"/>
+<path fill="#FFF8E0" d="M12 42H46L55 49C77 50 89 58 88 73H12Z"/>
+<path fill="#FF693D" d="M12 43H48L61 58H35L31 69H12Z"/>
+<path d="M50 46L45 52M60 49L55 55" stroke="#173889" stroke-width="4"/>
+<path d="M10 74H87" stroke="#FFBC33" stroke-width="9"/>
+<path fill="#FFF8E0" d="M36 49Q19 49 17 39H26Q13 39 10 29H20Q8 29 6 16H31Q49 16 44 38Z"/>
+<path d="M11 29H29M17 39H33" stroke="#173889" stroke-width="2.5"/>
+</g>
+</g></svg>

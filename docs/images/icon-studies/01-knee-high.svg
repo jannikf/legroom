@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>Legroom • Knee high</title>
+<defs>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#FFD65A"/><stop offset="1" stop-color="#FFA71F"/></linearGradient>
+<clipPath id="tile"><rect width="100" height="100" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#tile)" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100" height="100" fill="url(#base)"/>
+<path fill="#187656" d="M-9 28Q7 17 13 34L35 102H-9ZM105 6Q82 4 85 23L94 70L109 84Z"/>
+<path fill="#FFF8E0" d="M15 100L21 49Q12 13 42 14Q61 14 63 35C82 35 80 52 61 51Q58 62 44 62L56 94Z"/>
+<path fill="#062F28" d="M20 52C3 49 3 12 28 11C42 11 51 11 61 6C67 21 56 29 37 28L32 43L25 46Z"/>
+<circle cx="29" cy="42" r="7" fill="#FFF8E0"/>
+<path d="M46 33H57M52 34V41M47 53H55" fill="none" stroke="#062F28" stroke-width="4"/>
+<path d="M13 102L65 57Q83 42 91 62L111 110Z" fill="#062F28"/>
+<path d="M74 29L69 22M81 28L81 20" stroke="#062F28" stroke-width="3.5"/>
+</g></svg>

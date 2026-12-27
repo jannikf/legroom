@@ -1,16 +1,23 @@
 # Menu bar
 
-The icon and the panel under it work, but look plain on purpose: the design is still to be made.
-Follow [identity.md](identity.md).
+The Passenger icon uses the [Bear Hug](identity.md) face in a fixed 27 × 18 point template. The expression and indicator both change so the same artwork works on light and dark menu bars.
 
-## What to design
+![High, medium and low space in light and dark menu bars](images/menu-study/status.png)
 
-Everything is in `Sources/Legroom/MenuBar.swift`, below `// MARK: - Appearance`.
+[PassengerStatus.swift](../Sources/Legroom/PassengerStatus.swift) uses the available capacity reported by macOS, including purgeable space. The warning limit takes priority over the percentage.
 
-- **`MenuBarLabel`**, the icon. Three states: normal, scanning, and space running low. macOS draws it in
-  one colour, about 18 pt high, on light and dark menu bars, so the states have to differ in shape.
-  Use a template image. The available space can stand beside it (off by default).
-- **`MenuBarPanel`**, the panel, 320 pt wide now. It can be laid out in any way.
+| Available space | Passenger |
+| --- | --- |
+| 20% or more | Sunglasses and three bars |
+| 10% to under 20% | Straight face and two bars |
+| Under 10% or below the warning limit in Settings | Squint, frown and an exclamation mark |
+| No reading | Straight face and a dash |
+
+The passenger keeps showing capacity during a scan. Open the panel for progress or turn on the optional amount beside the icon in Settings. The notification threshold is set separately in GB.
+
+## Panel
+
+The panel is 320 points wide. Its views are in [MenuBar.swift](../Sources/Legroom/MenuBar.swift).
 
 | Part | When it's shown |
 | --- | --- |

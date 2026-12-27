@@ -89,4 +89,34 @@ private final class Measurements {
         #expect(measurements.frames[.banner] == welcome)
     }
 }
+
+@MainActor
+@Test func settingsOpenBeforeTheFirstScan() async throws {
+    _ = NSApplication.shared
+    let model = AppModel(isDemo: false)
+    #expect(model.phase == .welcome)
+    let measurements = Measurements()
+    func root(_ page: Page) -> some View {
+        RootView(model: model, page: .constant(page))
+            .onPreferenceChange(LayoutFrames.self) { frames in
+                MainActor.assumeIsolated { measurements.frames = frames }
+            }
+    }
+    let host = NSHostingView(rootView: root(.settings))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = host
+    window.setContentSize(CGSize(width: 820, height: 560))
+    host.layoutSubtreeIfNeeded()
+    await Task.yield()
+    #expect(measurements.frames[.content(.settings)] != nil)
+    let navigation = try #require(measurements.frames[.navigation])
+    #expect(navigation.width == host.frame.width - 48)
+
+    // Leaving Settings leads back to the introduction.
+    host.rootView = root(.overview)
+    host.layoutSubtreeIfNeeded()
+    await Task.yield()
+    #expect(measurements.frames[.navigation] == nil)
+}
 #endif
