@@ -38,3 +38,16 @@ jobs:
         run: |
           codesign --verify --strict Legroom.app
           plutil -lint Legroom.app/Contents/Info.plist
+
+      - name: Package
+        # ditto keeps the signature and permissions that a plain artifact upload would lose.
+        run: ditto -c -k --keepParent Legroom.app Legroom.zip
+
+      - name: Upload Legroom.app
+        # For trying a change out. Not notarized; the Release workflow makes the version for users.
+        uses: actions/upload-artifact@v7
+        with:
+          name: Legroom
+          path: Legroom.zip
+          if-no-files-found: error
+          retention-days: 14
