@@ -35,7 +35,7 @@
 - **Large and old files, duplicates and similar photos.** Collect what you don’t want from any page, then move it all to the Bin together. Your Photos library isn’t touched.
 - **Apps.** Remove an app with its leftovers, and find what deleted apps left behind.
 - **Developer.** Simulators one by one, the `node_modules` of old projects, and Docker’s images and build cache.
-- **Menu bar.** Free space at a glance and a warning when it runs low. Off until you turn it on in Settings.
+- **Menu bar.** Available space, what grew, and shortcuts to clearing and tidying, with a warning when space runs low. Legroom stays there when you close its window; turn it off in Settings.
 
 ## Install
 

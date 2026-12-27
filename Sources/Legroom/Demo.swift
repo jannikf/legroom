@@ -1,5 +1,6 @@
 import AppKit
 import LegroomCore
+import SwiftUI
 
 /// A made-up disk (`-LegroomDemo YES`), so screenshots never show anyone's real files.
 enum Demo {
@@ -85,6 +86,26 @@ enum Demo {
         }
     }
 
+    /// `-LegroomPage menubar`, with `-LegroomMenu scanning` or `unscanned` for its other states,
+    /// and `-LegroomCramped YES -warnBelowGB 100` for when space is running low.
+    @MainActor private static func snapshotMenuBar(to file: String) {
+        let host = NSHostingView(rootView: MenuBarPanel(model: AppModel(isDemo: true)).tint(Theme.accent).background(Color(nsColor: .windowBackgroundColor)))
+        let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.orderFrontRegardless()
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            window.setContentSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: image)
+                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+
     /// `-LegroomDemo YES -LegroomSnapshot file.png` saves the window as an image and quits.
     @MainActor static func snapshotIfAsked() {
         guard CommandLine.arguments.contains("-LegroomDemo"),
@@ -92,6 +113,7 @@ enum Demo {
         if UserDefaults.standard.bool(forKey: "LegroomDark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         let compact = UserDefaults.standard.bool(forKey: "LegroomCompact")
         NSApp.windows.first(where: \.isVisible)?.setContentSize(compact ? NSSize(width: 820, height: 560) : NSSize(width: 1080, height: 800))
+        if UserDefaults.standard.string(forKey: "LegroomPage") == "menubar" { snapshotMenuBar(to: file); return }
         Task {
             try? await Task.sleep(for: .seconds(2))
             if let view = NSApp.windows.first(where: \.isVisible)?.contentView?.superview,

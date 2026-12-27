@@ -8,6 +8,7 @@ enum SettingsKey {
     static let skippedUpdateVersion = "skippedUpdateVersion"
     static let updatedFrom = "updatedFrom"
     static let menuBar = "menuBar"
+    static let menuBarShowsSpace = "menuBarShowsSpace"
     static let warnBelowGB = "warnBelowGB"
 }
 
@@ -28,12 +29,15 @@ final class AppModel {
     private(set) var breakdown: Breakdown?
     private(set) var usage: VolumeUsage?
     private(set) var findings: [Finding] = []
+    private(set) var scannedAt = Date.now
     private(set) var scannedFiles = 0
     private(set) var scannedBytes: Int64 = 0
     /// The rule being cleared right now.
     private(set) var clearing: Rule.ID?
     private(set) var hasFullDiskAccess = false
     var notice: Notice?
+    /// The page the window shows. The menu bar can change it too.
+    var page = Page(rawValue: UserDefaults.standard.string(forKey: "LegroomPage") ?? "") ?? .overview
 
     // What the other pages show. Each is worked out the first time its page is opened.
     var largeFiles = Loadable<[LargeFile]>.idle
@@ -48,6 +52,7 @@ final class AppModel {
 
     var tidy = TidyState.choosing
     var lastTidy: TidyRecord?
+    var looseDownloads: Int?
     @ObservationIgnored var tidyTask: Task<Void, Never>?
 
     var records: [ScanRecord] = []
@@ -113,6 +118,7 @@ final class AppModel {
                 let scan = try await DiskScanner().scan(progress: progress)
                 try Task.checkCancellation()
                 blocked = scan.blocked
+                scannedAt = .now
                 try show(scan.root)
                 forgetPages()
                 await remember(scan.root)
@@ -207,6 +213,22 @@ final class AppModel {
         default: break
         }
         let demo = Demo.make(home: home)
+        // The menu bar panel's other states.
+        switch UserDefaults.standard.string(forKey: "LegroomMenu") {
+        case "unscanned":
+            usage = demo.usage
+            records = [ScanRecord(date: .now.addingTimeInterval(-3 * 86_400), free: 0, sizes: [:])]
+            return
+        case "scanning":
+            usage = demo.usage
+            phase = .scanning
+            scannedFiles = 128_364
+            scannedBytes = 52_600_000_000
+            return
+        default: break
+        }
+        scannedAt = .now.addingTimeInterval(-7200)
+        looseDownloads = 34
         root = demo.scan.root
         blocked = demo.scan.blocked
         usage = demo.usage
