@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="Resources/LegroomLogo.png" width="96" alt="Legroom logo">
-</p>
-
-<h1 align="center">Legroom</h1>
+<h1 align="center">
+  <img src="docs/images/boarding-pass.png" width="800" alt="Legroom — Your Mac deserves an exit row. A passenger in seat 29B peeks over his knees.">
+</h1>
 
 <p align="center">
   <b>See what’s filling your Mac, and clear what you don’t need.</b><br>

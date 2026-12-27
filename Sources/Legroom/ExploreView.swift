@@ -2,19 +2,15 @@ import LegroomCore
 import SwiftUI
 
 struct ExploreView: View {
-    let model: AppModel
-    /// Starts in the home folder.
-    @State private var chosen: String?
+    let folder: FileNode
+    let open: (String) -> Void
+    let reveal: (String) -> Void
 
     var body: some View {
-        if let root = model.root {
-            let folder = root.node(at: chosen ?? model.home) ?? root
-            VStack(alignment: .leading, spacing: 0) {
-                Breadcrumbs(path: folder.path) { chosen = $0 }
-                    .padding(.horizontal, 24).padding(.vertical, 14)
-                Divider()
-                FolderList(folder: folder, open: { chosen = $0 }, reveal: model.reveal)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            Breadcrumbs(path: folder.path, open: open)
+                .padding(.horizontal, ResultsLayout.inset)
+            FolderList(folder: folder, open: open, reveal: reveal)
         }
     }
 }
@@ -45,6 +41,8 @@ private struct Breadcrumbs: View {
                 }
             }
         }
+        .defaultScrollAnchor(.trailing, for: .initialOffset)
+        .id(path)
         .scrollIndicators(.never)
     }
 }
@@ -55,22 +53,24 @@ private struct FolderList: View {
     let reveal: (String) -> Void
 
     var body: some View {
-        List {
-            ForEach(folder.children) { node in
-                FolderRow(name: node.name, bytes: node.bytes, largest: folder.children[0].bytes,
-                          isFolder: node.isDirectory, canOpen: !node.children.isEmpty) { open(node.path) }
-                    .contextMenu { Button("Show in Finder") { reveal(node.path) } }
-            }
-            if folder.smallItemsBytes > 0 {
-                HStack {
-                    Text("Smaller items")
-                    Spacer()
-                    Text(folder.smallItemsBytes.sizeText).monospacedDigit()
+        ResultsScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(folder.children) { node in
+                    FolderRow(name: node.name, bytes: node.bytes, largest: folder.children[0].bytes,
+                              isFolder: node.isDirectory, canOpen: !node.children.isEmpty) { open(node.path) }
+                        .contextMenu { Button("Show in Finder") { reveal(node.path) } }
+                    Divider()
                 }
-                .foregroundStyle(.secondary)
+                if folder.smallItemsBytes > 0 {
+                    HStack {
+                        Text("Smaller items")
+                        Spacer()
+                        Text(folder.smallItemsBytes.sizeText).monospacedDigit()
+                    }
+                    .foregroundStyle(.secondary)
+                }
             }
         }
-        .scrollContentBackground(.hidden)
         .id(folder.path)
     }
 }
@@ -83,21 +83,33 @@ private struct FolderRow: View {
     let canOpen: Bool
     let open: () -> Void
 
+    private var icon: CabinIcon {
+        guard isFolder else { return CabinIcon(symbol: "doc.fill", color: Theme.sky) }
+        switch name {
+        case "Pictures": return CabinIcon(symbol: "photo.fill", color: Theme.sky)
+        case "Library": return CabinIcon(symbol: "books.vertical.fill", color: Theme.lavender)
+        case "Movies": return CabinIcon(symbol: "film.fill", color: Theme.peach)
+        case "Documents": return CabinIcon(symbol: "doc.on.doc.fill", color: Theme.mint)
+        case "Downloads": return CabinIcon(symbol: "arrow.down.circle.fill", color: Theme.sky)
+        default: return CabinIcon(symbol: "folder.fill", color: Theme.marigold)
+        }
+    }
+
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: isFolder ? "folder.fill" : "doc").foregroundStyle(Theme.accent).frame(width: 20)
+                icon
                 Text(name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 GeometryReader { geometry in
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.accent)
+                    Capsule().fill(Theme.accent)
                         .frame(width: max(2, geometry.size.width * CGFloat(bytes) / CGFloat(max(1, largest))))
                 }
-                .frame(width: 180, height: 10)
+                .frame(width: 200, height: 10).background(Theme.track, in: .capsule)
                 Text(bytes.sizeText).monospacedDigit().frame(width: 80, alignment: .trailing)
                 Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary).opacity(canOpen ? 1 : 0)
             }
             .contentShape(.rect)
-            .padding(.vertical, 3)
+            .padding(.vertical, 8)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)

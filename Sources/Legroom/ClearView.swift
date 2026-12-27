@@ -22,7 +22,7 @@ struct ClearView: View {
     ]
 
     var body: some View {
-        ScrollView {
+        ResultsScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
                 ForEach(Self.groups) { group in
                     let findings = model.findings.filter { $0.rule.action == group.action }
@@ -36,7 +36,6 @@ struct ClearView: View {
                                            description: Text("Legroom didn’t find anything it recognises."))
                 }
             }
-            .padding(24)
         }
         .confirmationDialog(asking.map { $0.rule.action == .bin ? "Move \($0.rule.title) to the Bin?" : "Clear \($0.rule.title)?" } ?? "",
                             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { finding in
@@ -89,7 +88,7 @@ private struct FindingRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: finding.rule.symbol).font(.title3).foregroundStyle(Theme.accent).frame(width: 26)
+            CabinIcon(symbol: finding.rule.symbol, color: finding.rule.action.tint)
             VStack(alignment: .leading, spacing: 3) {
                 Text(finding.rule.title).font(.headline)
                 Text(finding.rule.what)

@@ -6,19 +6,20 @@ struct OverviewView: View {
     let showClear: () -> Void
 
     var body: some View {
-        ScrollView {
+        ResultsScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let breakdown = model.breakdown, let usage = model.usage {
                     DiskCard(breakdown: breakdown, total: usage.total, free: usage.free)
-                    if breakdown[.unread] > 1_000_000_000 {
+                    if breakdown[.unread] > 1_000_000_000 || !model.blocked.isEmpty {
                         UnreadCard(bytes: breakdown[.unread], blocked: model.blocked, hasAccess: model.hasFullDiskAccess) {
                             model.openFullDiskAccessSettings()
                         }
                     }
                 }
-                LargestCard(findings: Array(model.findings.prefix(6)), showClear: showClear)
+                if !model.findings.isEmpty {
+                    LargestCard(findings: Array(model.findings.prefix(6)), showClear: showClear)
+                }
             }
-            .padding(24)
         }
     }
 }
@@ -29,15 +30,17 @@ private struct DiskCard: View {
     let free: Int64
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(free.sizeText) free").font(.system(size: 34, weight: .bold))
-                Text("of \(total.sizeText)").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("What’s on board").font(.title2.bold())
+                Spacer()
+                Text("\((total - free).sizeText) used of \(total.sizeText)").foregroundStyle(.secondary)
             }
-            DiskBar(breakdown: breakdown, total: total)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 10) {
-                ForEach(Breakdown.Part.allCases) { part in
-                    if breakdown[part] > 0 { LegendRow(part: part, bytes: breakdown[part]) }
+            DiskBar(breakdown: breakdown)
+            let visible = Breakdown.Part.allCases.filter { breakdown[$0] > 0 }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 265), spacing: 28)], spacing: 10) {
+                ForEach(visible) { part in
+                    LegendRow(part: part, bytes: breakdown[part])
                 }
             }
         }
@@ -47,23 +50,22 @@ private struct DiskCard: View {
 
 private struct DiskBar: View {
     let breakdown: Breakdown
-    let total: Int64
 
     var body: some View {
         GeometryReader { geometry in
             let parts = Breakdown.Part.allCases.filter { breakdown[$0] > 0 }
             let sum = max(1, parts.reduce(0) { $0 + breakdown[$1] })
-            let room = geometry.size.width - CGFloat(parts.count - 1) * 2
-            HStack(spacing: 2) {
+            let room = geometry.size.width - CGFloat(parts.count - 1) * 3
+            HStack(spacing: 3) {
                 ForEach(parts) { part in
-                    part.color
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(part.color)
                         .frame(width: max(0, room * CGFloat(breakdown[part]) / CGFloat(sum)))
                         .help(Text(part.title) + Text(verbatim: ": " + breakdown[part].sizeText))
                 }
             }
         }
-        .frame(height: 26)
-        .clipShape(.rect(cornerRadius: 6))
+        .frame(height: 29)
         .accessibilityHidden(true)
     }
 }
@@ -91,13 +93,20 @@ private struct UnreadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("macOS is hiding \(bytes.sizeText) from Legroom", systemImage: "eye.slash").font(.headline)
-            Text(hasAccess
-                 ? "This is space macOS keeps to itself, such as system databases and local snapshots."
-                 : "It’s probably in Photos, Messages, Mail or device backups. Turn on Full Disk Access, then scan again to see it.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !hasAccess { Button("Open System Settings…", action: openSettings) }
+            HStack(spacing: 12) {
+                CabinIcon(symbol: "eye.slash", color: Theme.marigold)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(bytes > 0 ? "\(bytes.sizeText) couldn’t be identified" : "Some folders couldn’t be read")
+                        .font(.headline)
+                    Text(hasAccess
+                         ? "Some system data and local snapshots can stay hidden even with Full Disk Access."
+                         : "Turn on Full Disk Access and scan again to include protected folders like Mail and Photos.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if !hasAccess { Button("Open System Settings…", action: openSettings).controlSize(.large) }
+            }
             if !blocked.isEmpty {
                 DisclosureGroup(blocked.count == 1 ? "1 folder couldn’t be read" : "\(blocked.count) folders couldn’t be read") {
                     ScrollView {
@@ -110,7 +119,8 @@ private struct UnreadCard: View {
                 }
             }
         }
-        .card()
+        .padding(16)
+        .background(Theme.marigold.opacity(0.16), in: .rect(cornerRadius: 18))
     }
 }
 
@@ -121,19 +131,19 @@ private struct LargestCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Largest things Legroom recognises").font(.headline)
+                Text("Heaviest carry-ons").font(.title2.bold())
                 Spacer()
-                Button("See all", action: showClear)
+                Button("Review all", systemImage: "arrow.right", action: showClear).buttonStyle(CabinButtonStyle())
             }
             ForEach(findings) { finding in
                 HStack(spacing: 10) {
-                    Image(systemName: finding.rule.symbol).foregroundStyle(Theme.accent).frame(width: 22)
+                    CabinIcon(symbol: finding.rule.symbol, color: finding.rule.action.tint)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(finding.rule.title)
+                        Text(finding.rule.title).font(.headline)
                         Text(finding.rule.what).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
-                    Text(finding.bytes.sizeText).monospacedDigit()
+                    Text(finding.bytes.sizeText).font(.headline).monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
             }

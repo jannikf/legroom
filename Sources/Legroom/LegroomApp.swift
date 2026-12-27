@@ -13,6 +13,7 @@ struct LegroomApp: App {
                 .frame(minWidth: 820, minHeight: 560)
                 .tint(Theme.accent)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 980, height: 700)
         .commands {
             CommandGroup(after: .appInfo) {
