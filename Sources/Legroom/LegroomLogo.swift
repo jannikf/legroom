@@ -24,6 +24,46 @@ enum LegroomLogo {
         }
     }
 
+    /// The passenger in one colour, for the menu bar. macOS picks the colour, and the face is left open.
+    static let menuBar: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { rect in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            c.scaleBy(x: rect.width / 18, y: rect.height / 18)
+            c.setFillColor(.black)
+            func fill(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) {
+                c.addPath(CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: r, cornerHeight: r, transform: nil))
+                c.fillPath()
+            }
+            // Hair, with a slanted fringe and sideburns.
+            c.saveGState()
+            c.clip(to: CGRect(x: 0, y: 0, width: 18, height: 8))
+            let hair = CGMutablePath()
+            hair.addRoundedRect(in: CGRect(x: 2, y: 1, width: 14, height: 14), cornerWidth: 6, cornerHeight: 6)
+            hair.move(to: CGPoint(x: 3.5, y: 6))
+            hair.addLine(to: CGPoint(x: 12.5, y: 4.2))
+            hair.addLine(to: CGPoint(x: 14.5, y: 6))
+            hair.addLine(to: CGPoint(x: 14.5, y: 15))
+            hair.addLine(to: CGPoint(x: 3.5, y: 15))
+            hair.closeSubpath()
+            c.addPath(hair)
+            c.fillPath(using: .evenOdd)
+            c.restoreGState()
+            // Eyes under heavy lids, and the mouth.
+            for x: CGFloat in [4.5, 10.5] {
+                fill(x, 7, 3, 1, 0.5)
+                fill(x + 0.75, 7, 1.5, 2.5, 0.75)
+            }
+            fill(7.5, 11, 3, 1, 0.5)
+            // Both knees run off the edge.
+            c.clip(to: CGRect(x: 0, y: 0, width: 18, height: 17))
+            fill(0, 10.5, 7, 12, 3.5)
+            fill(11, 10.5, 7, 12, 3.5)
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
     /// Shared with the cabin windows. The drawing uses a 100-unit square, y down.
     static func drawPassenger(_ c: CGContext, small: Bool = false, relaxed: Bool = false) {
         func rect(_ color: NSColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) {

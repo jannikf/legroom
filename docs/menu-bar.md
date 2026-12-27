@@ -7,7 +7,8 @@ Follow [identity.md](identity.md).
 
 Everything is in `Sources/Legroom/MenuBar.swift`, below `// MARK: - Appearance`.
 
-- **`MenuBarLabel`**, the icon. Three states: normal, scanning, and space running low. macOS draws it in
+- **`MenuBarLabel`**, the icon. Three states: normal, scanning, and space running low. Normal is the
+  passenger in one colour (`LegroomLogo.menuBar`), a first version; the other two are still plain symbols. macOS draws it in
   one colour, about 18 pt high, on light and dark menu bars, so the states have to differ in shape.
   Use a template image. The available space can stand beside it (off by default).
 - **`MenuBarPanel`**, the panel, 320 pt wide now. It can be laid out in any way.

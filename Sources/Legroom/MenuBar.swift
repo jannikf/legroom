@@ -64,14 +64,15 @@ struct MenuBarLabel: View {
     let status: MenuBarStatus
     @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
 
-    private var symbol: String {
+    /// Nil for the passenger, who stands for all being well.
+    private var symbol: String? {
         if case .scanning = status.stage { return "arrow.triangle.2.circlepath" }
-        return status.isLow ? "exclamationmark.triangle.fill" : "internaldrive"
+        return status.isLow ? "exclamationmark.triangle.fill" : nil
     }
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol)
+            if let symbol { Image(systemName: symbol) } else { Image(nsImage: LegroomLogo.menuBar) }
             if showsSpace, let usage = status.usage { Text(usage.available.sizeText).monospacedDigit() }
         }
         .accessibilityElement(children: .ignore)
