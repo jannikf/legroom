@@ -69,6 +69,21 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
         #expect(!group.isSafe(removing: [group.files[1].path]))
     }
 
+    @Test func clonesAreNotWorthListingAsDuplicates() throws {
+        let home = try TemporaryHome()
+        let original = try home.file("Downloads/a.bin", bytes: 300_000)
+        #expect(clonefile(original, home.path + "/clone.bin", 0) == 0)
+        func groups() throws -> [DuplicateGroup] {
+            try DuplicateGroup.find(in: FileIndex(home: home.path).files(atLeast: 100_000), home: home.path)
+        }
+        #expect(try groups().isEmpty)
+        // A real copy is worth removing, and it's the one that goes.
+        let copy = try home.file("copy.bin", bytes: 300_000)
+        let group = try #require(try groups().first)
+        #expect(group.files.count == 2 && group.files[1].path == copy)
+        #expect(group.spare == group.files[1].bytes)
+    }
+
     @Test func settingsStayWhenTheAppCannotGo() throws {
         let home = try TemporaryHome()
         try home.file("Library/Preferences/com.x.gone.plist")

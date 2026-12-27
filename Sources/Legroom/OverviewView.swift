@@ -9,7 +9,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let breakdown = model.breakdown, let usage = model.usage {
-                    DiskCard(breakdown: breakdown, total: usage.total, free: usage.free)
+                    DiskCard(breakdown: breakdown, usage: usage)
                     if breakdown[.unread] > 1_000_000_000 {
                         UnreadCard(bytes: breakdown[.unread], blocked: model.blocked, hasAccess: model.hasFullDiskAccess) {
                             model.openFullDiskAccessSettings()
@@ -17,8 +17,8 @@ struct OverviewView: View {
                     }
                 }
                 if !model.records.isEmpty { GrowthCard(model: model) }
-                if model.purgeable > 1_000_000_000 || !model.snapshots.isEmpty { HiddenSpaceCard(model: model) }
-                LargestCard(findings: Array(model.findings.prefix(6)), showClear: showClear)
+                if !model.snapshots.isEmpty { SnapshotsCard(model: model) }
+                LargestCard(findings: Array(model.findings.prefix(6)), purgeablePhotos: model.breakdown?.purgeablePhotos ?? 0, showClear: showClear)
             }
             .padding(24)
         }
@@ -27,16 +27,25 @@ struct OverviewView: View {
 
 private struct DiskCard: View {
     let breakdown: Breakdown
-    let total: Int64
-    let free: Int64
+    let usage: VolumeUsage
+
+    private var explanation: LocalizedStringKey {
+        let clearable = usage.purgeable.sizeText
+        return breakdown.purgeablePhotos > usage.purgeable / 2
+            ? "\(usage.free.sizeText) is free right now. macOS clears the other \(clearable) when something needs it, mostly photos and videos that are also in iCloud."
+            : "\(usage.free.sizeText) is free right now. macOS clears the other \(clearable) when something needs it."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(free.sizeText) free").font(.system(size: 34, weight: .bold))
-                Text("of \(total.sizeText)").foregroundStyle(.secondary)
+                Text("\(usage.available.sizeText) available").font(.system(size: 34, weight: .bold))
+                Text("of \(usage.total.sizeText)").foregroundStyle(.secondary)
             }
-            DiskBar(breakdown: breakdown, total: total)
+            if usage.purgeable > 100_000_000 {
+                Text(explanation).fixedSize(horizontal: false, vertical: true)
+            }
+            DiskBar(breakdown: breakdown)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 10) {
                 ForEach(Breakdown.Part.allCases) { part in
                     if breakdown[part] > 0 { LegendRow(part: part, bytes: breakdown[part]) }
@@ -49,7 +58,6 @@ private struct DiskCard: View {
 
 private struct DiskBar: View {
     let breakdown: Breakdown
-    let total: Int64
 
     var body: some View {
         GeometryReader { geometry in
@@ -118,6 +126,7 @@ private struct UnreadCard: View {
 
 private struct LargestCard: View {
     let findings: [Finding]
+    let purgeablePhotos: Int64
     let showClear: () -> Void
 
     var body: some View {
@@ -132,7 +141,9 @@ private struct LargestCard: View {
                     Image(systemName: finding.rule.symbol).foregroundStyle(Theme.accent).frame(width: 22)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(finding.rule.title)
-                        Text(finding.rule.what).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        Text(finding.rule.id == "photos" && purgeablePhotos > 0
+                             ? String(localized: "Your photos and videos. macOS clears up to \(purgeablePhotos.sizeText) of it when needed.")
+                             : finding.rule.what).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Text(finding.bytes.sizeText).monospacedDigit()

@@ -7,17 +7,20 @@ public final class FileNode: Sendable, Identifiable {
     /// The path as people know it: `/Users/…`, not `/System/Volumes/Data/Users/…`.
     public let path: String
     public let bytes: Int64
+    /// The part of `bytes` macOS removes by itself when something needs the room.
+    public let purgeable: Int64
     public let isDirectory: Bool
     /// Largest first.
     public let children: [FileNode]
 
     public var id: String { path }
 
-    public init(name: String, path: String, bytes: Int64, isDirectory: Bool, children: [FileNode] = []) {
+    public init(name: String, path: String, bytes: Int64, isDirectory: Bool, children: [FileNode] = [], purgeable: Int64 = 0) {
         self.name = name
         self.path = path
         self.bytes = bytes
         self.isDirectory = isDirectory
+        self.purgeable = purgeable
         self.children = children.sorted { $0.bytes > $1.bytes }
     }
 
@@ -47,7 +50,8 @@ public final class FileNode: Sendable, Identifiable {
         var changed = children
         if let new { changed[index] = new } else { changed.remove(at: index) }
         return FileNode(name: name, path: path, bytes: max(0, bytes - old.bytes + (new?.bytes ?? 0)),
-                        isDirectory: isDirectory, children: changed)
+                        isDirectory: isDirectory, children: changed,
+                        purgeable: max(0, purgeable - old.purgeable + (new?.purgeable ?? 0)))
     }
 }
 

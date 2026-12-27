@@ -44,7 +44,9 @@ private struct LargeFileSection: View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeading(title: title, text: text, bytes: files.reduce(0) { $0 + $1.file.bytes })
             RowsCard(items: files) { item in
-                ItemRow(model: model, path: item.file.path, bytes: item.file.bytes, remark: item.lastUsed.agoText)
+                ItemRow(model: model, path: item.file.path, bytes: item.file.bytes, remark: item.file.sharesItsSpace
+                        ? String(localized: "Shares its space with a copy, so removing only this frees nothing")
+                        : item.lastUsed.agoText)
             }
         }
     }
@@ -61,7 +63,7 @@ struct DuplicatesView: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     PageHeading(title: "Duplicates",
-                                text: "Files with exactly the same contents. One copy always stays. Two projects may each need their own, so check where they are. If macOS made the copy itself, both may share their space, and removing one frees less.",
+                                text: "Files with exactly the same contents. One copy always stays. Two projects may each need their own, so check where they are. Copies that already share their space on disk aren’t listed, as removing one frees nothing.",
                                 bytes: groups.reduce(0) { $0 + $1.spare })
                     ForEach(groups) { DuplicateCard(model: model, group: $0) }
                 }

@@ -11,14 +11,19 @@ public struct UserFile: Sendable, Identifiable, Hashable {
     public let modified: Date
     public let added: Date
     let inode: UInt64
+    /// The same for files that are clones of each other; nil when it has its data to itself.
+    let clone: UInt64?
+    /// Removing it frees nothing while its clones are there.
+    public var sharesItsSpace: Bool { clone != nil }
 
-    public init(path: String, bytes: Int64, length: Int64, modified: Date, added: Date, inode: UInt64) {
+    public init(path: String, bytes: Int64, length: Int64, modified: Date, added: Date, inode: UInt64, clone: UInt64? = nil) {
         self.path = path
         self.bytes = bytes
         self.length = length
         self.modified = modified
         self.added = added
         self.inode = inode
+        self.clone = clone
     }
 
     public var id: String { path }
@@ -65,7 +70,7 @@ public struct FileIndex: Sendable {
             files.append(UserFile(path: url.path, bytes: bytes, length: info.st_size,
                                   modified: Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)),
                                   added: Date(timeIntervalSince1970: TimeInterval(info.st_birthtimespec.tv_sec)),
-                                  inode: info.st_ino))
+                                  inode: info.st_ino, clone: FileTraits(url.path).clone))
         }
         return files.sorted { $0.bytes > $1.bytes }
     }

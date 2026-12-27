@@ -51,7 +51,6 @@ final class AppModel {
     /// The scan "What grew?" compares with.
     var comparedWith: Date? { didSet { compare() } }
     var cleared: [ClearedItem] = []
-    var purgeable: Int64 = 0
     var snapshots: [String] = []
     var warnedAboutSpace = false
     let archive = Archive()

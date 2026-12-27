@@ -284,7 +284,7 @@ extension AppModel {
     }
 
     private func refreshHiddenSpace() async {
-        (purgeable, snapshots) = await Task.detached { (VolumeUsage.purgeable(), LocalSnapshots.dates()) }.value
+        snapshots = await Task.detached { LocalSnapshots.dates() }.value
     }
 
     func log(_ title: String, bytes: Int64, toBin: Bool) {
@@ -297,7 +297,7 @@ extension AppModel {
 
     var isLowOnSpace: Bool {
         guard let usage else { return false }
-        return usage.free < Int64(UserDefaults.standard.integer(forKey: SettingsKey.warnBelowGB)) * 1_000_000_000
+        return usage.available < Int64(UserDefaults.standard.integer(forKey: SettingsKey.warnBelowGB)) * 1_000_000_000
     }
 
     /// What has grown most, as the likely reason.
@@ -311,7 +311,7 @@ extension AppModel {
                 if let current = try? VolumeUsage.current() { setUsage(current) }
                 guard UserDefaults.standard.bool(forKey: SettingsKey.menuBar) else { continue }
                 if isLowOnSpace, !warnedAboutSpace, let usage {
-                    SpaceWarning.send(free: usage.free, cause: likelyCause)
+                    SpaceWarning.send(available: usage.available, cause: likelyCause)
                 }
                 warnedAboutSpace = isLowOnSpace
             }
@@ -324,9 +324,9 @@ enum SpaceWarning {
         Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
     }
 
-    static func send(free: Int64, cause: Growth?) {
+    static func send(available: Int64, cause: Growth?) {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "\(free.sizeText) left on your Mac")
+        content.title = String(localized: "\(available.sizeText) left on your Mac")
         content.body = cause.map { String(localized: "\(($0.path as NSString).lastPathComponent) grew by \($0.change.sizeText) between your last scans.") }
             ?? String(localized: "Open Legroom to see what’s taking the space.")
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "low-space", content: content, trigger: nil)) }

@@ -43,24 +43,15 @@ private struct GrowthRow: View {
     }
 }
 
-struct HiddenSpaceCard: View {
+struct SnapshotsCard: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Space macOS manages").font(.headline)
-            if model.purgeable > 0 {
-                HStack {
-                    Text("macOS clears this by itself when something needs the room.").foregroundStyle(.secondary)
-                    Spacer()
-                    Text(model.purgeable.sizeText).monospacedDigit()
-                }
-            }
-            if !model.snapshots.isEmpty {
-                Text("Time Machine snapshots on this Mac keep files you’ve already deleted. macOS doesn’t say how large each one is. Deleting one doesn’t touch your backup disk.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                ForEach(model.snapshots, id: \.self) { SnapshotRow(date: $0) { model.deleteSnapshot($0) } }
-            }
+            Text("Local snapshots").font(.headline)
+            Text("Time Machine snapshots on this Mac keep files you’ve already deleted. macOS doesn’t say how large each one is. Deleting one doesn’t touch your backup disk.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(model.snapshots, id: \.self) { SnapshotRow(date: $0) { model.deleteSnapshot($0) } }
         }
         .card()
     }
@@ -155,7 +146,7 @@ struct MenuBarContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if let usage = model.usage { Text("\(usage.free.sizeText) free of \(usage.total.sizeText)") }
+        if let usage = model.usage { Text("\(usage.available.sizeText) available of \(usage.total.sizeText)") }
         if let cause = model.likelyCause {
             Text("\((cause.path as NSString).lastPathComponent) grew by \(cause.change.sizeText)")
         }

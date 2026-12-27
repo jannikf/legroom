@@ -26,7 +26,7 @@
 
 ## What it does
 
-- **Overview.** What fills the disk, what macOS hides or manages itself, and what has grown since an earlier scan.
+- **Overview.** What fills the disk, what macOS hides, what it clears by itself, and what has grown since an earlier scan.
 - **Clear out.** Caches, AI models, build files and more, each explained. Say how much room you need, and Legroom finds the least painful way there.
 - **Explore.** Every folder as a list or a map, with an explanation of the ones it knows.
 - **Large and old files, duplicates and similar photos.** Collect what you don’t want from any page, then move it all to the Bin together. Your Photos library isn’t touched.
@@ -44,7 +44,8 @@ On first launch, turn on **Full Disk Access** (System Settings → Privacy & Sec
 
 ## Good to know
 
-- Sizes can add up to more than the disk uses. macOS lets copies of a file share their data, and each copy is counted in full.
+- **Available** is the same figure as in Finder: what’s free now, plus what macOS clears by itself when something needs the room. Legroom shows the two apart. The second part is often photos that are also in iCloud.
+- Copies that share their data on disk are counted once, in the folder that comes first alphabetically. If one was changed afterwards, both count in full, as macOS doesn’t say how much they still share.
 - Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
 - Moving something to the Bin frees the space once you empty the Bin.
 - Erasing a simulator, removing Docker images and deleting a snapshot can’t be undone. Legroom asks first.

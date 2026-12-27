@@ -40,7 +40,8 @@ extension Breakdown.Part {
         case .developer: "Xcode and simulators"
         case .system: "macOS and shared"
         case .unread: "Couldn’t read"
-        case .free: "Free"
+        case .purgeable: "Cleared when needed"
+        case .free: "Free now"
         }
     }
 
@@ -54,6 +55,7 @@ extension Breakdown.Part {
         case .developer: Theme.adaptive(0xEE7FAC, 0xE24D8B)
         case .system: Theme.adaptive(0x008A17, 0x0AAC23)
         case .unread: Theme.adaptive(0x8A8D8B, 0x7E8581)
+        case .purgeable: Theme.adaptive(0xBFD9CC, 0x3B5F50)
         case .free: Theme.track
         }
     }

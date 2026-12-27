@@ -22,12 +22,13 @@ enum Demo {
                 build(path == "/" ? "/" + name : path + "/" + name, below.map { (Array($0.0.dropFirst()), $0.1) })
             }
             let bytes = Int64(items.reduce(0) { $0 + $1.1 } * 1e9)
+            let inCloud = Int64(items.reduce(0) { $0 + ($1.1 == 118 ? 41 : 0) } * 1e9)
             return FileNode(name: path == "/" ? "Macintosh HD" : (path as NSString).lastPathComponent,
-                            path: path, bytes: bytes, isDirectory: true, children: children)
+                            path: path, bytes: bytes, isDirectory: true, children: children, purgeable: inCloud)
         }
         let root = build("/", sizes.map { ($0.0.split(separator: "/").map(String.init), $0.1) })
         return (ScanResult(root: root, blocked: [home + "/Library/Calendars", home + "/Library/Mail"]),
-                VolumeUsage(total: 494_000_000_000, free: 141_000_000_000, dataUsed: root.bytes + 9_000_000_000))
+                VolumeUsage(total: 494_000_000_000, free: 120_000_000_000, dataUsed: root.bytes + 9_000_000_000, purgeable: 45_000_000_000))
     }
 
     @MainActor static func fill(_ model: AppModel) {
@@ -63,7 +64,6 @@ enum Demo {
         model.growth = [Growth(path: home + "/Library/Containers/com.docker.docker", before: 19_200_000_000, now: 28_400_000_000),
                         Growth(path: home + "/Library/Developer/Xcode/DerivedData", before: 8_900_000_000, now: 12_600_000_000),
                         Growth(path: home + "/Downloads", before: 9_900_000_000, now: 7_700_000_000)]
-        model.purgeable = 6_300_000_000
         model.cleared = [ClearedItem(title: "npm cache", bytes: 5_100_000_000, toBin: false, date: ago(7)),
                          ClearedItem(title: "Old Game", bytes: 8_700_000_000, toBin: true, date: ago(20))]
         if UserDefaults.standard.bool(forKey: "LegroomCollect") {
