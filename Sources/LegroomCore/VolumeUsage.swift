@@ -15,6 +15,14 @@ public struct VolumeUsage: Sendable, Equatable {
 
     public var systemUsed: Int64 { max(0, total - free - dataUsed) }
 
+    /// Space macOS counts as used but clears by itself when something needs it.
+    public static func purgeable() -> Int64 {
+        let values = try? URL(fileURLWithPath: DiskScanner.dataVolume)
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        guard let important = values?.volumeAvailableCapacityForImportantUsage, let plain = values?.volumeAvailableCapacity else { return 0 }
+        return max(0, important - Int64(plain))
+    }
+
     public static func current(path: String = DiskScanner.dataVolume) throws -> VolumeUsage {
         var info = statfs()
         guard statfs(path, &info) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }

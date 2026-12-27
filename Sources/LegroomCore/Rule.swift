@@ -11,6 +11,9 @@ public struct Rule: Sendable, Identifiable, Hashable {
         case manual
     }
 
+    public enum Topic: String, CaseIterable, Sendable { case everyday, ai, developer }
+    public var topic: Topic { Catalogue.topic(of: id) }
+
     public let id: String
     public let title: String
     public let symbol: String
