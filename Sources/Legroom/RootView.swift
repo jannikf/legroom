@@ -381,11 +381,11 @@ private struct ResultsNavigation: View {
             .background(Theme.surface, in: .capsule)
             .overlay { Capsule().strokeBorder(Theme.border) }
             Spacer(minLength: 8)
-            Button("Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
+            Button(model.root == nil ? "Scan my Mac" : "Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
                 .fixedSize()
                 .disabled(model.clearing != nil || model.isMoving || model.phase == .scanning)
                 .controlSize(.large)
-                .help("Measure the disk again")
+                .help("Measure the disk")
             Button { page = .settings } label: {
                 Label(Page.settings.title, systemImage: "gearshape.fill")
                     .labelStyle(.iconOnly)
