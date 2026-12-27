@@ -174,6 +174,16 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
 }
 
 @Suite struct InsightTests {
+    /// The Apps page treats folders named after other apps as theirs, so Legroom's history has to carry its own ID.
+    @Test func historyAndUpdatesUseTheAppsOwnID() throws {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: root.appending(path: "Resources/Info.plist")), format: nil)
+        let id = try #require((info as? [String: Any])?["CFBundleIdentifier"] as? String)
+        #expect(Archive().folder.lastPathComponent == id)
+        let updater = try String(contentsOf: root.appending(path: "Sources/Legroom/Updater.swift"), encoding: .utf8)
+        #expect(updater.contains("identifier \"\(id)\""))
+    }
+
     @Test func growthNamesTheFolderThatExplainsIt() {
         let mb: Int64 = 1_000_000
         let old = ScanRecord(date: .distantPast, free: 0, sizes: [

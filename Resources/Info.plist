@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>app.legroom.Legroom</string>
+    <string>app.legroom.mac</string>
     <key>CFBundleName</key>
     <string>Legroom</string>
     <key>CFBundleDisplayName</key>

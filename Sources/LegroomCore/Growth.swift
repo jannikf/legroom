@@ -87,7 +87,7 @@ public struct ClearedItem: Codable, Sendable, Identifiable, Hashable {
 public struct Archive: Sendable {
     let folder: URL
 
-    public init(folder: URL = URL.applicationSupportDirectory.appending(path: "app.legroom.Legroom")) { self.folder = folder }
+    public init(folder: URL = URL.applicationSupportDirectory.appending(path: "app.legroom.mac")) { self.folder = folder }
 
     private var scans: URL { folder.appending(path: "Scans") }
     private var cleared: URL { folder.appending(path: "Cleared.json") }
