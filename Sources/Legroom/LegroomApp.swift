@@ -19,6 +19,7 @@ struct LegroomApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 980, height: 700)
+        .onChange(of: menuBar) { DockIcon.update() }
         .commands {
             SettingsCommands(page: $model.page)
             CommandGroup(after: .appInfo) {
@@ -56,7 +57,22 @@ private struct SettingsCommands: Commands {
     }
 }
 
+/// Legroom lives in the menu bar. Only without its icon there does it need one in the Dock,
+/// or there'd be nothing to click.
+enum DockIcon {
+    static func policy(showsInMenuBar: Bool) -> NSApplication.ActivationPolicy { showsInMenuBar ? .accessory : .regular }
+
+    @MainActor static func update() {
+        let policy = policy(showsInMenuBar: UserDefaults.standard.bool(forKey: SettingsKey.menuBar))
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+        // Leaving the Dock sends the window to the back.
+        NSApp.activate()
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) { DockIcon.update() }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Updater.shared.start()
         Demo.snapshotIfAsked()

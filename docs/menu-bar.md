@@ -35,6 +35,7 @@ The panel is 380 points wide. The boarding pass follows the passenger in the men
 
 ## What has to stay
 
+- Legroom is in the menu bar or in the Dock, never in neither. `DockIcon` sees to it.
 - The panel keeps its height while it's open. macOS doesn't shrink it, so a shorter page would come loose from the menu bar.
 - `MenuBarStatus`, `refreshMenuBar` and `tidyDownloads` decide what's shown and done. The views only draw it.
 - Nothing is cleared or moved from the panel. Those buttons open the page where it's reviewed first.
