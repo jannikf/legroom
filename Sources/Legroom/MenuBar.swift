@@ -80,6 +80,7 @@ struct MenuBarPanel: View {
     let model: AppModel
     @State var showsSettings = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let dialog = Updater.shared.panelDialog
@@ -91,15 +92,20 @@ struct MenuBarPanel: View {
             MenuFooter { showsSettings = true }
         }
         .opacity(isCovered ? 0 : 1)
+        .offset(x: showsSettings && !reduceMotion ? -40 : 0)
         .disabled(isCovered)
         .accessibilityHidden(isCovered)
         .overlay(alignment: .top) {
             if let dialog {
                 MenuUpdate(dialog: dialog)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94)))
             } else if showsSettings {
                 MenuSettings(back: { showsSettings = false }, openPage: { open(.settings) })
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(x: 40)))
             }
         }
+        .animation(.snappy(duration: 0.28), value: showsSettings)
+        .animation(.snappy(duration: 0.28), value: dialog != nil)
         .padding(12)
         .frame(width: 380)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -107,8 +113,13 @@ struct MenuBarPanel: View {
         .tint(Theme.accent)
         .task { await model.refreshMenuBar() }
         .onDisappear {
-            showsSettings = false
-            Updater.shared.panelClosed()
+            // Nobody's watching, and the next opening should start on the overview.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                showsSettings = false
+                Updater.shared.panelClosed()
+            }
         }
     }
 
@@ -372,6 +383,7 @@ private struct MenuHighlight: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(Theme.accent.opacity(configuration.isPressed ? 0.18 : hovered ? 0.09 : 0))
+            .animation(.easeOut(duration: 0.12), value: hovered)
             .onHover { hovered = $0 }
     }
 }
