@@ -120,3 +120,8 @@ private final class Measurements {
     #expect(measurements.frames[.navigation] == nil)
 }
 #endif
+
+@Test func legroomCanAlwaysBeReached() {
+    #expect(DockIcon.policy(showsInMenuBar: true) == .accessory)
+    #expect(DockIcon.policy(showsInMenuBar: false) == .regular)
+}

@@ -12,7 +12,7 @@ struct SettingsView: View {
                 Toggle(isOn: $menuBar) {
                     Text("Show in the menu bar").frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text("Legroom stays open when you close the window and checks available space every minute.")
+                Text("Legroom stays open when you close the window and checks available space every minute. Without the menu bar icon, it’s in the Dock instead.")
                     .foregroundStyle(.secondary)
                 HStack(spacing: 24) {
                     StatusKey(status: .high, caption: "20% or more available")
