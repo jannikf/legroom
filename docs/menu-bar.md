@@ -30,6 +30,8 @@ The panel is 380 points wide. The boarding pass follows the passenger in the men
 | Clear out, with the size of what comes back by itself | After a scan, when there is any |
 | Tidy Downloads, with the number of loose files. Starts the suggestions | Always; the number once Legroom may look |
 | Open Legroom, Settings, Check for Updates, Quit | Always |
+| Settings, in place of the rest, with a way back and to the full page | After choosing Settings |
+| What a check for updates found, and its progress. Nothing opens in a window | After choosing Check for Updates |
 
 ## What has to stay
 
@@ -47,5 +49,5 @@ After `./build.sh`, with made-up data:
 Legroom.app/Contents/MacOS/Legroom -LegroomDemo YES -LegroomPage menubar -LegroomSnapshot panel.png
 ```
 
-Add `-LegroomMenu scanning` or `-LegroomMenu unscanned` for those states,
+Add `-LegroomMenu` with `scanning`, `unscanned`, `settings` or `update` for those states, or `check` to really ask GitHub,
 `-LegroomCramped YES -warnBelowGB 100` for low space, and `-LegroomDark YES` for dark mode.

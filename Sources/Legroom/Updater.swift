@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import Security
 import SwiftUI
 
@@ -6,8 +7,8 @@ import SwiftUI
 ///
 /// Checks the latest release of the repository once a day, and if it's newer, offers to
 /// install it. The downloaded app is only installed if it is signed with Legroom's Developer ID
-/// and notarized by Apple.
-@MainActor
+/// and notarized by Apple. Unlike in Finito, a check can also be shown in the menu bar panel.
+@MainActor @Observable
 final class Updater {
     static let shared = Updater()
 
@@ -37,6 +38,9 @@ final class Updater {
     }
 
     private(set) var isBusy = false
+    /// What a check started in the menu bar panel has to say. The panel shows it instead of a window.
+    private(set) var panelDialog: UpdateDialog?
+    private var inPanel = false
     private var timer: Timer?
     /// The check or install under way, so the progress window's Cancel can stop it.
     private var work: Task<Void, Never>?
@@ -67,11 +71,18 @@ final class Updater {
 
     // MARK: Check
 
-    func check(userInitiated: Bool) {
-        guard !isBusy else { return }
+    func check(userInitiated: Bool, inPanel: Bool = false) {
+        if isBusy {
+            // A question left open in the panel mustn't keep someone from checking again.
+            guard userInitiated, let panelDialog, panelDialog.progress == nil, let current = work else { return }
+            panelDialog.choose(.cancel)
+            Task { await current.value; check(userInitiated: true, inPanel: inPanel) }
+            return
+        }
         isBusy = true
+        self.inPanel = inPanel
         work = Task {
-            defer { isBusy = false; work = nil }
+            defer { isBusy = false; work = nil; self.inPanel = false; panelDialog = nil }
             do {
                 let release = try await fetchLatestRelease()
                 UserDefaults.standard.set(Date(), forKey: SettingsKey.lastUpdateCheck)
@@ -159,8 +170,10 @@ final class Updater {
         // The download's progress, then the checks and the swap, in a window that stays up
         // until Legroom quits to restart.
         let progress = UpdateProgress(version: release.version)
-        let window = UpdateDialogWindow.show(progress.dialog { [weak self] in self?.work?.cancel() })
-        defer { window.close() }
+        let dialog = progress.dialog { [weak self] in self?.work?.cancel() }
+        let window = inPanel ? nil : UpdateDialogWindow.show(dialog)
+        if inPanel { panelDialog = dialog }
+        defer { window?.close(); panelDialog = nil }
 
         let watcher = DownloadWatcher { received, total in
             Task { @MainActor in progress.received(received, of: total) }
@@ -277,13 +290,39 @@ final class Updater {
     /// Runs a dialog from the run loop rather than inside a Task, so the main queue keeps
     /// draining while it's open.
     private func runModal(_ dialog: UpdateDialog) async -> NSApplication.ModalResponse {
-        await withCheckedContinuation { continuation in
+        if inPanel { return await askInPanel(dialog) }
+        return await withCheckedContinuation { continuation in
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated {
                     continuation.resume(returning: UpdateDialogWindow.run(dialog))
                 }
             }
         }
+    }
+}
+
+// MARK: - In the menu bar panel
+
+extension Updater {
+    /// Shows the dialog in the panel until one of its buttons is clicked. It's still there if the
+    /// panel is closed and opened again.
+    func askInPanel(_ dialog: UpdateDialog) async -> NSApplication.ModalResponse {
+        await withCheckedContinuation { continuation in
+            var dialog = dialog
+            dialog.choose = { [weak self] response in
+                // Only the first answer counts.
+                guard let self, panelDialog != nil else { return }
+                panelDialog = nil
+                continuation.resume(returning: response)
+            }
+            panelDialog = dialog
+        }
+    }
+
+    /// Good news and errors have been read once the panel closes. A new version waits for an answer.
+    func panelClosed() {
+        guard let panelDialog, panelDialog.progress == nil, panelDialog.choices.count == 1 else { return }
+        panelDialog.choose(.cancel)
     }
 }
 

@@ -54,7 +54,7 @@ struct UpdateDialog: View {
     }
 }
 
-private struct UpdateNotes: View {
+struct UpdateNotes: View {
     let notes: String
 
     var body: some View {
@@ -74,7 +74,7 @@ private struct UpdateNotes: View {
     }
 }
 
-private struct UpdateChoiceButton: View {
+struct UpdateChoiceButton: View {
     let choice: UpdateDialog.Choice
     let disabled: Bool
     let action: () -> Void
@@ -89,7 +89,7 @@ private struct UpdateChoiceButton: View {
     }
 }
 
-private struct UpdateProgressView: View {
+struct UpdateProgressView: View {
     let progress: UpdateProgress
 
     var body: some View {

@@ -78,39 +78,58 @@ struct MenuBarLabel: View {
 
 struct MenuBarPanel: View {
     let model: AppModel
+    @State var showsSettings = false
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let status = MenuBarStatus(model)
+        let dialog = Updater.shared.panelDialog
         VStack(spacing: 12) {
-            MenuTicket(usage: status.usage, isLow: status.isLow)
-            MenuScan(stage: status.stage, scan: scan, cancel: model.cancelScan)
-                .padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                MenuRow(title: "Tidy Downloads", symbol: "wand.and.stars", color: Theme.mint,
-                        detail: status.looseDownloads.map { $0 == 1 ? String(localized: "1 loose file") : String(localized: "\($0) loose files") }) {
-                    model.tidyDownloads()
-                    open(.tidy)
-                }
-                Divider().padding(.leading, 58)
-                MenuRow(title: "Open Legroom", symbol: "macwindow", color: Theme.lavender) { open(nil) }
-                if status.clearable > 0 {
-                    Divider().padding(.leading, 58)
-                    MenuRow(title: "Clear out", symbol: "sparkles", color: Theme.peach,
-                            detail: status.clearable.sizeText) { open(.clear) }
-                }
+            if showsSettings {
+                MenuSettings(back: { showsSettings = false }, openPage: { open(.settings) })
+            } else if dialog != nil {
+                // Release notes need the room, and a small screen has little of it.
+                let status = MenuBarStatus(model)
+                MenuTicket(usage: status.usage, isLow: status.isLow)
+            } else {
+                overview
             }
-            .menuCard()
-            if !status.grown.isEmpty {
-                MenuGrowth(grown: status.grown, shorten: model.shorten) { open(.overview) }
-            }
-            MenuFooter { open(.settings) }
+            if let dialog { MenuUpdate(dialog: dialog) }
+            if !showsSettings { MenuFooter { showsSettings = true } }
         }
         .padding(12)
         .frame(width: 380)
         .background(Theme.workspace)
         .tint(Theme.accent)
         .task { await model.refreshMenuBar() }
+        .onDisappear {
+            showsSettings = false
+            Updater.shared.panelClosed()
+        }
+    }
+
+    @ViewBuilder private var overview: some View {
+        let status = MenuBarStatus(model)
+        MenuTicket(usage: status.usage, isLow: status.isLow)
+        MenuScan(stage: status.stage, scan: scan, cancel: model.cancelScan)
+            .padding(.horizontal, 4)
+        VStack(spacing: 0) {
+            MenuRow(title: "Tidy Downloads", symbol: "wand.and.stars", color: Theme.mint,
+                    detail: status.looseDownloads.map { $0 == 1 ? String(localized: "1 loose file") : String(localized: "\($0) loose files") }) {
+                model.tidyDownloads()
+                open(.tidy)
+            }
+            Divider().padding(.leading, 58)
+            MenuRow(title: "Open Legroom", symbol: "macwindow", color: Theme.lavender) { open(nil) }
+            if status.clearable > 0 {
+                Divider().padding(.leading, 58)
+                MenuRow(title: "Clear out", symbol: "sparkles", color: Theme.peach,
+                        detail: status.clearable.sizeText) { open(.clear) }
+            }
+        }
+        .menuCard()
+        if !status.grown.isEmpty {
+            MenuGrowth(grown: status.grown, shorten: model.shorten) { open(.overview) }
+        }
     }
 
     /// The first scan without Full Disk Access makes macOS ask about folders, so the welcome page explains that first.
@@ -359,7 +378,7 @@ private struct MenuFooter: View {
         HStack {
             Button("Settings…", systemImage: "gearshape", action: settings)
             Spacer()
-            Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
+            MenuUpdateButton()
             Spacer()
             Button("Quit", systemImage: "power") { NSApp.terminate(nil) }
         }
@@ -367,5 +386,92 @@ private struct MenuFooter: View {
         .font(.callout)
         .padding(.horizontal, 5)
         .frame(minHeight: 24)
+    }
+}
+
+/// Checks without leaving the panel. `MenuUpdate` shows what comes of it.
+private struct MenuUpdateButton: View {
+    var body: some View {
+        let updater = Updater.shared
+        if updater.isBusy, updater.panelDialog == nil {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Checking…").foregroundStyle(.secondary)
+            }
+        } else {
+            Button("Check for Updates…") { updater.check(userInitiated: true, inPanel: true) }
+                .disabled(updater.panelDialog?.progress != nil)
+        }
+    }
+}
+
+private struct MenuUpdate: View {
+    let dialog: UpdateDialog
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(dialog.title).font(.headline)
+            if let progress = dialog.progress {
+                UpdateProgressView(progress: progress)
+            } else {
+                Text(dialog.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let notes = dialog.notes { UpdateNotes(notes: notes) }
+            HStack {
+                Spacer()
+                ForEach(dialog.choices) { choice in
+                    UpdateChoiceButton(choice: choice, disabled: dialog.progress.map { $0.phase != .downloading } ?? false) {
+                        dialog.choose(choice.response)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .menuCard()
+    }
+}
+
+/// "Show in the menu bar" is only on the Settings page: turning it off here would close the
+/// panel, and could leave Legroom running with nothing to click.
+private struct MenuSettings: View {
+    let back: () -> Void
+    let openPage: () -> Void
+    @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Text("Settings").font(.headline).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Button("Back", systemImage: "chevron.backward", action: back)
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 5)
+            VStack(alignment: .leading, spacing: 12) { MenuBarOptions() }
+                .padding(14)
+                .menuCard()
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(isOn: $autoUpdate) {
+                    Text("Check for updates every day").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack {
+                    Text("Version \(Updater.shared.currentVersion)")
+                    Spacer()
+                    MenuUpdateButton()
+                }
+            }
+            .padding(14)
+            .menuCard()
+            HStack {
+                Button("All settings in Legroom", systemImage: "macwindow", action: openPage)
+                Spacer()
+            }
+            .font(.callout)
+            .padding(.horizontal, 5)
+        }
+        .toggleStyle(.switch)
+        .buttonStyle(.borderless)
     }
 }
