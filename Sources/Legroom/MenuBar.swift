@@ -78,39 +78,74 @@ struct MenuBarLabel: View {
 
 struct MenuBarPanel: View {
     let model: AppModel
+    @State var showsSettings = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let status = MenuBarStatus(model)
+        let dialog = Updater.shared.panelDialog
+        let isCovered = showsSettings || dialog != nil
+        // macOS doesn't shrink the open panel, so anything shorter would float in the middle of it.
+        // The overview always sets the size, and the other pages are laid over it.
         VStack(spacing: 12) {
-            MenuTicket(usage: status.usage, isLow: status.isLow)
-            MenuScan(stage: status.stage, scan: scan, cancel: model.cancelScan)
-                .padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                MenuRow(title: "Tidy Downloads", symbol: "wand.and.stars", color: Theme.mint,
-                        detail: status.looseDownloads.map { $0 == 1 ? String(localized: "1 loose file") : String(localized: "\($0) loose files") }) {
-                    model.tidyDownloads()
-                    open(.tidy)
-                }
-                Divider().padding(.leading, 58)
-                MenuRow(title: "Open Legroom", symbol: "macwindow", color: Theme.lavender) { open(nil) }
-                if status.clearable > 0 {
-                    Divider().padding(.leading, 58)
-                    MenuRow(title: "Clear out", symbol: "sparkles", color: Theme.peach,
-                            detail: status.clearable.sizeText) { open(.clear) }
-                }
-            }
-            .menuCard()
-            if !status.grown.isEmpty {
-                MenuGrowth(grown: status.grown, shorten: model.shorten) { open(.overview) }
-            }
-            MenuFooter { open(.settings) }
+            overview
+            MenuFooter { showsSettings = true }
         }
+        .opacity(isCovered ? 0 : 1)
+        .offset(x: showsSettings && !reduceMotion ? -40 : 0)
+        .disabled(isCovered)
+        .accessibilityHidden(isCovered)
+        .overlay(alignment: .top) {
+            if let dialog {
+                MenuUpdate(dialog: dialog)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94)))
+            } else if showsSettings {
+                MenuSettings(back: { showsSettings = false }, openPage: { open(.settings) })
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(x: 40)))
+            }
+        }
+        .animation(.snappy(duration: 0.28), value: showsSettings)
+        .animation(.snappy(duration: 0.28), value: dialog != nil)
         .padding(12)
         .frame(width: 380)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.workspace)
         .tint(Theme.accent)
         .task { await model.refreshMenuBar() }
+        .onDisappear {
+            // Nobody's watching, and the next opening should start on the overview.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                showsSettings = false
+                Updater.shared.panelClosed()
+            }
+        }
+    }
+
+    @ViewBuilder private var overview: some View {
+        let status = MenuBarStatus(model)
+        MenuTicket(usage: status.usage, isLow: status.isLow)
+        MenuScan(stage: status.stage, scan: scan, cancel: model.cancelScan)
+            .padding(.horizontal, 4)
+        VStack(spacing: 0) {
+            MenuRow(title: "Tidy Downloads", symbol: "wand.and.stars", color: Theme.mint,
+                    detail: status.looseDownloads.map { $0 == 1 ? String(localized: "1 loose file") : String(localized: "\($0) loose files") }) {
+                model.tidyDownloads()
+                open(.tidy)
+            }
+            Divider().padding(.leading, 58)
+            MenuRow(title: "Open Legroom", symbol: "macwindow", color: Theme.lavender) { open(nil) }
+            if status.clearable > 0 {
+                Divider().padding(.leading, 58)
+                MenuRow(title: "Clear out", symbol: "sparkles", color: Theme.peach,
+                        detail: status.clearable.sizeText) { open(.clear) }
+            }
+        }
+        .menuCard()
+        if !status.grown.isEmpty {
+            MenuGrowth(grown: status.grown, shorten: model.shorten) { open(.overview) }
+        }
     }
 
     /// The first scan without Full Disk Access makes macOS ask about folders, so the welcome page explains that first.
@@ -348,6 +383,7 @@ private struct MenuHighlight: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(Theme.accent.opacity(configuration.isPressed ? 0.18 : hovered ? 0.09 : 0))
+            .animation(.easeOut(duration: 0.12), value: hovered)
             .onHover { hovered = $0 }
     }
 }
@@ -359,7 +395,7 @@ private struct MenuFooter: View {
         HStack {
             Button("Settings…", systemImage: "gearshape", action: settings)
             Spacer()
-            Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
+            MenuUpdateButton()
             Spacer()
             Button("Quit", systemImage: "power") { NSApp.terminate(nil) }
         }
@@ -367,5 +403,110 @@ private struct MenuFooter: View {
         .font(.callout)
         .padding(.horizontal, 5)
         .frame(minHeight: 24)
+    }
+}
+
+/// Checks without leaving the panel. `MenuUpdate` shows what comes of it.
+private struct MenuUpdateButton: View {
+    var body: some View {
+        let updater = Updater.shared
+        if updater.isBusy, updater.panelDialog == nil {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Checking…").foregroundStyle(.secondary)
+            }
+        } else {
+            Button("Check for Updates…") { updater.check(userInitiated: true, inPanel: true) }
+                .disabled(updater.panelDialog?.progress != nil)
+        }
+    }
+}
+
+/// Fills the panel: a short message in the middle, or a new version with its release notes.
+private struct MenuUpdate: View {
+    let dialog: UpdateDialog
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if dialog.notes == nil { Spacer(minLength: 0) }
+            LegroomBadge(size: 56)
+            VStack(spacing: 6) {
+                Text(dialog.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if let progress = dialog.progress {
+                    UpdateProgressView(progress: progress).padding(.top, 6)
+                } else {
+                    Text(dialog.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .multilineTextAlignment(.center)
+            if let notes = dialog.notes {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What’s new").font(.headline)
+                    ScrollView {
+                        Text(notes)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(14)
+                .background(Theme.workspace, in: .rect(cornerRadius: 10))
+            }
+            HStack {
+                ForEach(dialog.choices) { choice in
+                    UpdateChoiceButton(choice: choice, disabled: dialog.progress.map { $0.phase != .downloading } ?? false) {
+                        dialog.choose(choice.response)
+                    }
+                }
+            }
+            .controlSize(.large)
+            if dialog.notes == nil { Spacer(minLength: 0) }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .menuCard()
+    }
+}
+
+/// "Show in the menu bar" is only on the Settings page: turning it off here would close the
+/// panel, and could leave Legroom running with nothing to click.
+private struct MenuSettings: View {
+    let back: () -> Void
+    let openPage: () -> Void
+    @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Text("Settings").font(.headline).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Button("Back", systemImage: "chevron.backward", action: back)
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 5)
+            VStack(alignment: .leading, spacing: 12) { MenuBarOptions() }
+                .padding(14)
+                .menuCard()
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(isOn: $autoUpdate) {
+                    Text("Check for updates every day").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack {
+                    Text("Version \(Updater.shared.currentVersion)")
+                    Spacer()
+                    MenuUpdateButton()
+                }
+            }
+            .padding(14)
+            .menuCard()
+            HStack {
+                Button("All settings in Legroom", systemImage: "macwindow", action: openPage)
+                Spacer()
+            }
+            .font(.callout)
+            .padding(.horizontal, 5)
+        }
+        .toggleStyle(.switch)
+        .buttonStyle(.borderless)
     }
 }

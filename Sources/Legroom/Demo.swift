@@ -86,16 +86,26 @@ enum Demo {
         }
     }
 
-    /// `-LegroomPage menubar`, with `-LegroomMenu scanning` or `unscanned` for its other states,
+    /// `-LegroomPage menubar`, with `-LegroomMenu scanning`, `unscanned`, `settings`, `update` or `check` for its other states,
     /// and `-LegroomCramped YES -warnBelowGB 100` for when space is running low.
     @MainActor private static func snapshotMenuBar(to file: String) {
-        let host = NSHostingView(rootView: MenuBarPanel(model: AppModel(isDemo: true)).tint(Theme.accent).background(Color(nsColor: .windowBackgroundColor)))
+        let state = UserDefaults.standard.string(forKey: "LegroomMenu")
+        if state == "check" { Updater.shared.check(userInitiated: true, inPanel: true) }
+        if state == "update" {
+            Task {
+                _ = await Updater.shared.askInPanel(UpdateDialog(
+                    title: "Legroom 9.0 is available", text: "You have version \(Updater.shared.currentVersion). Legroom will restart to finish the update.",
+                    notes: "- Reclines further\n- Quieter about it", choices: [.init(title: "Later", response: .cancel, isCancel: true),
+                                                                             .init(title: "Install and Restart", response: .OK, primary: true)]))
+            }
+        }
+        let host = NSHostingView(rootView: MenuBarPanel(model: AppModel(isDemo: true), showsSettings: state == "settings").tint(Theme.accent).background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         window.setContentSize(host.fittingSize)
         window.orderFrontRegardless()
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(state == "check" ? 5 : 1))
             window.setContentSize(host.fittingSize)
             host.layoutSubtreeIfNeeded()
             if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {

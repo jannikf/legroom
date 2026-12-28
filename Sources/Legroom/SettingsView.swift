@@ -4,9 +4,6 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
     @AppStorage(SettingsKey.menuBar) private var menuBar = true
-    @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
-    @AppStorage(SettingsKey.warnBelowGB) private var warnBelow = 20
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         ResultsScrollView {
@@ -23,28 +20,7 @@ struct SettingsView: View {
                     StatusKey(status: .low, caption: "Under 10% or below warning limit")
                 }
                 Divider()
-                Toggle(isOn: $showsSpace) {
-                    Text("Show available space beside the icon").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .disabled(!menuBar)
-                HStack {
-                    Text("Warn when available space drops below")
-                    Spacer()
-                    Picker("Warning limit", selection: $warnBelow) {
-                        ForEach([10, 20, 50, 100], id: \.self) { Text("\($0) GB").tag($0) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                .disabled(!menuBar)
-                Toggle(isOn: $opensAtLogin) {
-                    Text("Open Legroom at login").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .disabled(!menuBar)
-                .onChange(of: opensAtLogin) { _, on in
-                    do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch {}
-                    opensAtLogin = SMAppService.mainApp.status == .enabled
-                }
+                MenuBarOptions().disabled(!menuBar)
             }
             .toggleStyle(.switch)
             .card()
@@ -62,6 +38,38 @@ struct SettingsView: View {
                 }
             }
             .card()
+        }
+    }
+}
+
+/// The menu bar's own settings, on the Settings page and in the panel.
+struct MenuBarOptions: View {
+    @AppStorage(SettingsKey.menuBarShowsSpace) private var showsSpace = false
+    @AppStorage(SettingsKey.warnBelowGB) private var warnBelow = 20
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Group {
+            Toggle(isOn: $showsSpace) {
+                Text("Show available space beside the icon").frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Text("Warn when available space drops below")
+                Spacer()
+                Picker("Warning limit", selection: $warnBelow) {
+                    ForEach([10, 20, 50, 100], id: \.self) { Text("\($0) GB").tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            Toggle(isOn: $opensAtLogin) {
+                Text("Open Legroom at login").frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: opensAtLogin) { _, on in
+                guard on != (SMAppService.mainApp.status == .enabled) else { return }
+                do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch {}
+                opensAtLogin = SMAppService.mainApp.status == .enabled
+            }
         }
     }
 }
