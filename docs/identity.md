@@ -35,6 +35,10 @@ swiftc Sources/Legroom/LegroomLogo.swift scripts/make-icon.swift -o .build/make-
 .build/make-icon
 ```
 
+## Disk image
+
+The window people see when they open the download uses the cabin's sky, with the plane flying from Legroom to the Applications folder. [make-dmg-background.swift](../scripts/make-dmg-background.swift) draws the picture and [make-dmg-layout.py](../scripts/make-dmg-layout.py) places the icons. Each starts with how to run it. The results are saved in `Resources/DiskImage`, so `scripts/release.sh` needs nothing extra.
+
 ## In the cabin
 
 [Cabin.swift](../Sources/Legroom/Cabin.swift) draws the scenes in SwiftUI. On Overview, the passenger puts on sunglasses and stretches his feet into the next window when at least 20% of the disk is available, counting what macOS clears when needed. Below that he gets the marigold seat from the app icon. This cutoff only changes the illustration and caption. The numbers always come from the scan.

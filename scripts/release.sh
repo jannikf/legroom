@@ -40,12 +40,16 @@ mkdir -p "$DIST"
 LEGROOM_SIGN_IDENTITY="$IDENTITY" LEGROOM_VERSION="$VERSION" LEGROOM_RELEASE=1 ./build.sh
 codesign --verify --strict --verbose=2 Legroom.app
 
-# 2. Disk image with a drag-to-Applications link.
+# 2. Disk image with a drag-to-Applications link. The layout only finds its picture on a volume
+#    called Legroom (see scripts/make-dmg-layout.py).
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto Legroom.app "$STAGE/Legroom.app"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -quiet -volname "Legroom $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+mkdir "$STAGE/.background"
+cp Resources/DiskImage/background.tiff "$STAGE/.background/"
+cp Resources/DiskImage/layout.dsstore "$STAGE/.DS_Store"
+hdiutil create -quiet -volname "Legroom" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
 codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 
 notarize() {
