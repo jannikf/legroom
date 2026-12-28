@@ -84,12 +84,9 @@ final class AppModel {
         }
     }
 
-    /// Asking macOS outright isn't possible, but a file only Full Disk Access opens tells.
     func refreshAccess() {
         guard !isDemo else { return }
-        let descriptor = open(home + "/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
-        hasFullDiskAccess = descriptor >= 0
-        if descriptor >= 0 { close(descriptor) }
+        hasFullDiskAccess = FullDiskAccess.isOn(home: home)
     }
 
     func openFullDiskAccessSettings() {
