@@ -54,7 +54,7 @@ struct UpdateDialog: View {
     }
 }
 
-struct UpdateNotes: View {
+private struct UpdateNotes: View {
     let notes: String
 
     var body: some View {

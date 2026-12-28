@@ -83,21 +83,26 @@ struct MenuBarPanel: View {
 
     var body: some View {
         let dialog = Updater.shared.panelDialog
+        let isCovered = showsSettings || dialog != nil
+        // macOS doesn't shrink the open panel, so anything shorter would float in the middle of it.
+        // The overview always sets the size, and the other pages are laid over it.
         VStack(spacing: 12) {
-            if showsSettings {
+            overview
+            MenuFooter { showsSettings = true }
+        }
+        .opacity(isCovered ? 0 : 1)
+        .disabled(isCovered)
+        .accessibilityHidden(isCovered)
+        .overlay(alignment: .top) {
+            if let dialog {
+                MenuUpdate(dialog: dialog)
+            } else if showsSettings {
                 MenuSettings(back: { showsSettings = false }, openPage: { open(.settings) })
-            } else if dialog != nil {
-                // Release notes need the room, and a small screen has little of it.
-                let status = MenuBarStatus(model)
-                MenuTicket(usage: status.usage, isLow: status.isLow)
-            } else {
-                overview
             }
-            if let dialog { MenuUpdate(dialog: dialog) }
-            if !showsSettings { MenuFooter { showsSettings = true } }
         }
         .padding(12)
         .frame(width: 380)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.workspace)
         .tint(Theme.accent)
         .task { await model.refreshMenuBar() }
@@ -405,29 +410,47 @@ private struct MenuUpdateButton: View {
     }
 }
 
+/// Fills the panel: a short message in the middle, or a new version with its release notes.
 private struct MenuUpdate: View {
     let dialog: UpdateDialog
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(dialog.title).font(.headline)
-            if let progress = dialog.progress {
-                UpdateProgressView(progress: progress)
-            } else {
-                Text(dialog.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 14) {
+            if dialog.notes == nil { Spacer(minLength: 0) }
+            LegroomBadge(size: 56)
+            VStack(spacing: 6) {
+                Text(dialog.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if let progress = dialog.progress {
+                    UpdateProgressView(progress: progress).padding(.top, 6)
+                } else {
+                    Text(dialog.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            if let notes = dialog.notes { UpdateNotes(notes: notes) }
+            .multilineTextAlignment(.center)
+            if let notes = dialog.notes {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What’s new").font(.headline)
+                    ScrollView {
+                        Text(notes)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(14)
+                .background(Theme.workspace, in: .rect(cornerRadius: 10))
+            }
             HStack {
-                Spacer()
                 ForEach(dialog.choices) { choice in
                     UpdateChoiceButton(choice: choice, disabled: dialog.progress.map { $0.phase != .downloading } ?? false) {
                         dialog.choose(choice.response)
                     }
                 }
             }
+            .controlSize(.large)
+            if dialog.notes == nil { Spacer(minLength: 0) }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .menuCard()
     }
 }

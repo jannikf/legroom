@@ -50,12 +50,14 @@ private func ask(_ updater: Updater, _ dialog: UpdateDialog) async -> Task<NSApp
     _ = await news.value
 }
 
+/// macOS doesn't shrink the open panel, so a shorter page would come loose from the menu bar.
 @MainActor
-@Test func settingsReplaceTheRestOfThePanel() {
+@Test func panelKeepsItsSizeInSettings() {
     _ = NSApplication.shared
-    let model = AppModel(isDemo: true)
-    let overview = NSHostingView(rootView: MenuBarPanel(model: model)).fittingSize
-    let settings = NSHostingView(rootView: MenuBarPanel(model: model, showsSettings: true)).fittingSize
-    #expect(settings.width == 380)
-    #expect(settings.height < overview.height)
+    for model in [AppModel(isDemo: true), AppModel(isDemo: false)] {
+        let overview = NSHostingView(rootView: MenuBarPanel(model: model)).fittingSize
+        #expect(NSHostingView(rootView: MenuBarPanel(model: model, showsSettings: true)).fittingSize == overview)
+        // Settings has to fit in the shortest panel too.
+        #expect(overview.height > 281)
+    }
 }
