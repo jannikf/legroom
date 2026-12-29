@@ -64,14 +64,20 @@ final class AppModel {
     var cleared: [ClearedItem] = []
     var snapshots: [String] = []
     var warnedAboutSpace = false
-    let archive = Archive()
+    let archive: Archive
 
     /// Made-up data, for screenshots. Nothing can be cleared.
     let isDemo: Bool
     let home: String
     private var scanTask: Task<Void, Never>?
+    /// Measuring again in the background, while the last scan stays in view.
+    private(set) var isRefreshing = false
+    private var refreshTask: Task<Void, Never>?
+    private var hadFullAccess = false
+    private var saving: Task<Void, Never>?
 
-    init(isDemo: Bool = CommandLine.arguments.contains("-LegroomDemo")) {
+    init(isDemo: Bool = CommandLine.arguments.contains("-LegroomDemo"), archive: Archive = Archive()) {
+        self.archive = archive
         self.isDemo = isDemo
         home = isDemo ? "/Users/sam" : NSHomeDirectory()
         refreshAccess()
@@ -82,6 +88,7 @@ final class AppModel {
             cleared = archive.clearedItems()
             lastTidy = archive.lastTidy()
             usage = try? VolumeUsage.current()
+            showLastScan()
             watchFreeSpace()
         }
     }
@@ -100,6 +107,7 @@ final class AppModel {
     func startScan() {
         guard phase != .scanning, clearing == nil, !isMoving, !isDemo else { return }
         refreshAccess()
+        refreshTask?.cancel()
         phase = .scanning
         scannedFiles = 0
         scannedBytes = 0
@@ -114,13 +122,16 @@ final class AppModel {
             }
             defer { ticker.cancel() }
             do {
+                let access = hasFullDiskAccess
                 let scan = try await DiskScanner().scan(progress: progress)
                 try Task.checkCancellation()
                 blocked = scan.blocked
                 scannedAt = .now
+                hadFullAccess = access
                 try show(scan.root)
                 forgetPages()
                 await remember(scan.root)
+                saveScan()
             } catch {
                 if !(error is CancellationError) {
                     notice = Notice(title: String(localized: "The scan didn’t finish"), text: error.localizedDescription)
@@ -131,6 +142,57 @@ final class AppModel {
     }
 
     func cancelScan() { scanTask?.cancel() }
+
+    /// What was measured last time, until there's something newer.
+    private func showLastScan() {
+        guard let last = archive.lastScan() else { return }
+        blocked = last.blocked
+        scannedAt = last.date
+        hadFullAccess = last.hadFullAccess
+        guard (try? show(last.root)) != nil else { return }
+        // Those since are of the same scan.
+        records.removeAll { $0.date >= last.date }
+        comparedWith = last.comparedWith
+    }
+
+    /// Measures again when the scan in view is over an hour old. Without Full Disk Access macOS would ask
+    /// about folders, so then it's only done when asked for.
+    func refreshIfOld() {
+        guard phase == .ready, !isRefreshing, clearing == nil, !isMoving, !isDemo, let start = root else { return }
+        refreshAccess()
+        guard hasFullDiskAccess, !hadFullAccess || -scannedAt.timeIntervalSinceNow > 3600 else { return }
+        isRefreshing = true
+        refreshTask = Task(priority: .utility) {
+            defer { isRefreshing = false }
+            guard let scan = try? await DiskScanner().scan(), !Task.isCancelled,
+                  // Something was cleared or moved in the meantime, so this may be from before that.
+                  root === start, phase == .ready, clearing == nil, !isMoving else { return }
+            blocked = scan.blocked
+            scannedAt = .now
+            hadFullAccess = true
+            guard (try? show(scan.root)) != nil else { return }
+            // One a day is enough to compare with, or the older ones would soon be gone.
+            if -(archive.records().first?.date ?? .distantPast).timeIntervalSinceNow > 86_400 { await remember(scan.root) } else { compare() }
+            saveScan()
+        }
+    }
+
+    /// One after the other, so the newest is what's kept.
+    private func saveScan() {
+        guard !isDemo, let root else { return }
+        let scan = SavedScan(root: root, blocked: blocked, date: scannedAt, hadFullAccess: hadFullAccess, comparedWith: comparedWith)
+        let archive = archive, earlier = saving
+        saving = Task.detached(priority: .utility) {
+            await earlier?.value
+            try? archive.keep(scan)
+        }
+    }
+
+    /// After something was cleared or moved to the Bin.
+    func showChanged(_ tree: FileNode) throws {
+        try show(tree)
+        saveScan()
+    }
 
     func setUsage(_ current: VolumeUsage) { if usage != current { usage = current } }
 
@@ -165,7 +227,7 @@ final class AppModel {
         Task {
             defer { clearing = nil }
             let (outcome, updated) = await Self.clear(nodes, rule: rule, tree: tree)
-            do { try show(updated) } catch { phase = .ready }
+            do { try showChanged(updated) } catch { phase = .ready }
             report(outcome, freed: tree.bytes - updated.bytes, rule: rule)
         }
     }

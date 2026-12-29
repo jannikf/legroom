@@ -122,8 +122,10 @@ struct RootView: View {
         .background(Theme.workspace)
         .alert(model.notice?.title ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }),
                presenting: model.notice) { _ in Button("OK") {} } message: { Text($0.text) }
+        .onAppear { model.refreshIfOld() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshAccess()
+            model.refreshIfOld()
         }
     }
 }
@@ -381,11 +383,14 @@ private struct ResultsNavigation: View {
             .background(Theme.surface, in: .capsule)
             .overlay { Capsule().strokeBorder(Theme.border) }
             Spacer(minLength: 8)
+            if model.isRefreshing {
+                ProgressView().controlSize(.small).help("Measuring again in the background").accessibilityLabel("Measuring again in the background")
+            }
             Button(model.root == nil ? "Scan my Mac" : "Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
                 .fixedSize()
                 .disabled(model.clearing != nil || model.isMoving || model.phase == .scanning)
                 .controlSize(.large)
-                .help("Measure the disk")
+                .help(model.root == nil ? "Measure the disk" : "Last scanned \(model.scannedAt.formatted(.relative(presentation: .named)))")
             Button { page = .settings } label: {
                 Label(Page.settings.title, systemImage: "gearshape.fill")
                     .labelStyle(.iconOnly)

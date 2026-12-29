@@ -47,7 +47,7 @@ struct SmarterTidyingSettings: View {
             Text("Plan folders with OpenRouter").frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { status.refresh() }
-        Text("Tidy up sends names of files and folders to an AI service, never what’s in the files. You see the names first and can leave any out. Legroom only allows services that say they keep nothing and don’t train on it. OpenRouter charges your account, usually a few cents each time.")
+        Text("Tidy up sends names of files and folders to an AI service, never what’s in the files. You see the names first and can leave any out. Legroom asks for services that keep nothing and don’t train on it. To also rule out those that keep requests to prevent abuse, choose “ZDR only” in [OpenRouter’s privacy settings](https://openrouter.ai/settings/privacy). OpenRouter charges your account, usually a few cents each time.")
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if isOn {
             Divider()
@@ -102,11 +102,25 @@ struct TidyRequest {
     var left: Set<String> = []
 
     var chosen: [FolderPlanner.Entry] { entries.filter { !left.contains($0.id) } }
-    /// Folders that weren't left out. The names of the others aren't sent, and don't come back.
+    /// A folder's name is part of the path of what's in it. So leaving one out leaves out everything in it,
+    /// and sending a file means sending the names of its folders.
+    mutating func leaveOut(_ out: Bool, _ paths: Set<String>) {
+        if out {
+            left.formUnion(entries.map(\.id).filter { id in paths.contains(id) || paths.contains { id.hasPrefix($0 + "/") } })
+        } else {
+            left.subtract(entries.map(\.id).filter { id in paths.contains(id) || paths.contains { $0.hasPrefix(id + "/") } })
+        }
+    }
+    /// Loose files, then each folder with what's in it, then what's kept whole.
     var sections: [(title: String, entries: [FolderPlanner.Entry])] {
-        let groups = Dictionary(grouping: entries) { $0.item.isFolder ? "2" : $0.place.map { "1" + $0 } ?? "0" }
-        return groups.sorted { $0.key < $1.key }.map { key, entries in
-            (key == "0" ? String(localized: "Loose files") : key == "2" ? String(localized: "Folders") : String(localized: "In \(String(key.dropFirst()))"), entries)
+        var order: [String] = [], groups: [String: [FolderPlanner.Entry]] = [:]
+        for entry in entries {
+            let top = entry.place.split(separator: "/").first.map(String.init) ?? (entry.isClosed ? "/closed" : entry.item.isFolder ? entry.item.name : "")
+            if groups[top] == nil { order.append(top) }
+            groups[top, default: []].append(entry)
+        }
+        return (order.filter { $0 != "/closed" } + (groups["/closed"] == nil ? [] : ["/closed"])).map { top in
+            (top.isEmpty ? String(localized: "Loose files") : top == "/closed" ? String(localized: "Folders kept whole") : top, groups[top] ?? [])
         }
     }
 }
@@ -122,7 +136,7 @@ struct TidyConsent: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Send these names?").font(.title2.bold())
-                        Text("They go to \(request.model.name) through OpenRouter. Nothing else about your files is sent. Untick anything private or confidential: it’s sorted on this Mac instead.")
+                        Text("They go to \(request.model.name) through OpenRouter. Nothing else about your files is sent. Untick anything private or confidential. Loose files you untick are sorted on this Mac, and folders stay as they are.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(request.sections, id: \.title) { section in
@@ -135,13 +149,12 @@ struct TidyConsent: View {
                             }
                             ForEach(section.entries) { entry in
                                 Toggle(isOn: Binding(get: { !request.left.contains(entry.id) }, set: { model.setLeftOut(!$0, [entry.id]) })) {
-                                    VStack(alignment: .leading, spacing: 1) {
+                                    HStack(spacing: 6) {
+                                        if entry.item.isFolder { Image(systemName: "folder.fill").foregroundStyle(.secondary).accessibilityLabel("Folder") }
                                         Text(entry.item.name).lineLimit(1).truncationMode(.middle)
-                                        if !entry.inside.isEmpty {
-                                            Text("With these names from inside: \(entry.inside.joined(separator: ", "))")
-                                                .font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                                        }
+                                        if entry.isClosed { Text("What’s in it isn’t sent").font(.callout).foregroundStyle(.secondary).lineLimit(1) }
                                     }
+                                    .padding(.leading, CGFloat(max(0, entry.place.split(separator: "/").count - 1)) * 18)
                                 }
                             }
                         }
@@ -171,14 +184,14 @@ struct TidyConsent: View {
 extension AppModel {
     func setLeftOut(_ out: Bool, _ paths: [String]) {
         guard case .asking(var request) = tidy else { return }
-        if out { request.left.formUnion(paths) } else { request.left.subtract(paths) }
+        request.leaveOut(out, Set(paths))
         tidy = .asking(request)
     }
 
     func sortHere(_ request: TidyRequest) {
         guard let tidier = request.tidier, !isDemo else { return }
         startTidying {
-            let items = try await self.sortOnThisMac(request.loose, again: tidier.filesToSortAgain(), tidier: tidier, existing: request.existing)
+            let items = try await self.sortOnThisMac(request.loose, again: FolderPlanner.filesInFolders(in: tidier), folders: FolderPlanner.folders(in: tidier), tidier: tidier, existing: request.existing)
             return TidyPlan(tidier: tidier, folder: request.folder, items: items.0, existing: request.existing,
                             sorter: items.usedAI ? .appleIntelligence : .type, isSynced: request.isSynced)
         }
@@ -197,8 +210,7 @@ extension AppModel {
             let known = Set(chosen.filter(\.item.isFolder).map(\.item.name)).union(Grouper.names)
             let answer = try await FolderPlanner.plan(chosen, existing: request.existing.filter(known.contains), model: request.model.id, key: key, language: language)
             let placed = Set(answer.items.map(\.path))
-            let again = request.entries.filter { $0.place != nil && !sent.contains($0.id) }.map(\.item)
-            let here = try await self.sortOnThisMac(request.loose.filter { !sent.contains($0.path) }, again: again, tidier: tidier, existing: request.existing)
+            let here = try await self.sortOnThisMac(request.loose.filter { !sent.contains($0.path) }, again: [], tidier: tidier, existing: request.existing)
             // Loose files the service had no place for.
             let staying = request.loose.filter { sent.contains($0.path) && !placed.contains($0.path) }.map { item in var item = item; item.destination = .stay; return item }
             var plan = TidyPlan(tidier: tidier, folder: request.folder, items: answer.items + here.0 + staying, existing: request.existing,

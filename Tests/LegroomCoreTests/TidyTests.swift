@@ -189,16 +189,56 @@ import Testing
         #expect(grouped([entry("Notes.pdf", "", "a nightjob and a nightjob")], own: ["Nightjob"]).isEmpty)
     }
 
+    @Test func looksInYourOwnFoldersToo() {
+        // Spread over folders, so brought together.
+        let spread = [entry("Lisbon hotel.pdf", "Trips"), entry("Lisbon map.pdf", "Misc stuff/Old"), entry("Lisbon tickets.pdf", "PDFs"), entry("Lisbon museum.pdf")]
+        #expect(grouped(spread).count == 4 && Set(grouped(spread).values) == [.folder("Lisbon")])
+        // Together already. With most of them in one folder, the others join it there.
+        let trip = ["hotel", "tickets", "map"].map { entry("Lisbon \($0).pdf", "Trips/Portugal") }
+        #expect(grouped(trip).isEmpty)
+        #expect(grouped(trip + [entry("Lisbon museum.pdf"), entry("Lisbon bus.pdf", "Bus")]) == ["Lisbon museum": .subfolder("Portugal", in: "Trips")])
+        // Only its name takes a file out of your folder, not what's in it.
+        #expect(grouped([entry("Seats.pdf", "Mine", "north air north air"), entry("Meals.pdf", "", "north air")], own: ["North Air", "Mine"]) == ["Meals": .folder("North Air")])
+        #expect(grouped([entry("North Air seats.pdf", "Mine")], own: ["North Air", "Mine"]) == ["North Air seats": .folder("North Air")])
+        // What's further inside stays there.
+        #expect(grouped([entry("North Air seats.pdf", "North Air/Cabin")], own: ["North Air"]).isEmpty)
+        // A folder without a real name doesn't count as one of yours.
+        #expect(!Grouper.isOwn("New folder") && !Grouper.isOwn("Files 2") && !Grouper.isOwn("Work") && Grouper.isOwn("Work/Lisbon"))
+    }
+
+    @Test func wholeFoldersFindTheirPlace() async throws {
+        #expect(grouped([.init(name: "NASA 2025", isFolder: true), .init(name: "Papers for NASA", isFolder: true), .init(name: "Garden", isFolder: true)])
+            == ["NASA 2025": .folder("NASA"), "Papers for NASA": .folder("NASA")])
+
+        let home = try TemporaryHome(), folder = home.path + "/Downloads"
+        for path in ["Fonts/A.otf", "Grotesk family/B.otf", "Grotesk family/web/C.ttf", "Grotesk family/OFL.txt", "Mixed/D.otf", "Mixed/plan.pdf", "Pictures/a.jpg", "Cat/b.jpg", "wetransfer_x/c.jpg"] { try write(path, folder + "/" + path) }
+        let tidier = try Tidier(folder: folder, home: home.path), before = everything(in: folder)
+        let items = await Grouper.group([], again: FolderPlanner.filesInFolders(in: tidier), folders: FolderPlanner.folders(in: tidier), in: tidier, existing: tidier.existingFolders())
+        // The files in them go along, so they aren't listed.
+        #expect(Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.destination) }) == ["Grotesk family": .folder("Fonts"), "wetransfer_x": .folder("Pictures")])
+        let (record, outcome) = tidier.apply(items)
+        #expect(outcome.done == 2 && contents(folder + "/Fonts/Grotesk family/web/C.ttf") == "Grotesk family/web/C.ttf")
+        #expect(Tidier.undo(record).outcome.failures.isEmpty && everything(in: folder) == before)
+    }
+
+    @Test func largeFoldersOfYourOwnAreDivided() {
+        let policies = ["fleet", "crew", "cargo", "routes"].map { entry("Zephyr \($0).pdf", "North Air") }
+        let others = ["a", "b", "c", "d", "e", "f"].map { entry("Note\($0).pdf", "North Air") }
+        let result = grouped(policies + others, own: ["North Air"])
+        #expect(result.count == 4 && Set(result.values) == [.subfolder("Zephyr", in: "North Air")], "\(result)")
+    }
+
     @Test func foldersInsideAreMadeAndUndone() throws {
         let home = try TemporaryHome(), folder = home.path + "/Downloads"
         try write("a", folder + "/a.pdf"); try write("b", folder + "/PDFs/b.pdf"); try write("c", folder + "/Mine/c.pdf"); try write("d", folder + "/PDFs/deeper/d.pdf")
         let before = everything(in: folder), tidier = try Tidier(folder: folder, home: home.path)
-        #expect(tidier.filesToSortAgain().map(\.name) == ["b.pdf"])
+        #expect(FolderPlanner.filesInFolders(in: tidier).map(\.name) == ["c.pdf", "b.pdf", "d.pdf"])
         func item(_ path: String, _ destination: TidyItem.Destination) throws -> TidyItem { var item = try #require(TidyItem(path: folder + path)); item.destination = destination; return item }
         let there = TidyItem.Destination.subfolder("Policy", in: "North Air")
         let (record, outcome) = tidier.apply([try item("/a.pdf", there), try item("/PDFs/b.pdf", there), try item("/Mine/c.pdf", there), try item("/PDFs/deeper/d.pdf", there)])
-        // Only loose files, and those in folders Legroom makes.
-        #expect(outcome.done == 2 && Set(outcome.failures.keys) == [folder + "/Mine/c.pdf", folder + "/PDFs/deeper/d.pdf"])
+        #expect(outcome.done == 4 && outcome.failures.isEmpty)
+        // All that were left empty, with the inner one first.
+        #expect(record.removedFolders == [folder + "/PDFs/deeper", folder + "/Mine", folder + "/PDFs"])
         #expect(contents(folder + "/North Air/Policy/a.pdf") == "a" && contents(folder + "/North Air/Policy/b.pdf") == "b")
         #expect(Tidier.undo(record).left.createdFolders.isEmpty)
         #expect(everything(in: folder) == before)

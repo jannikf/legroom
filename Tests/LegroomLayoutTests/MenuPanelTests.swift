@@ -54,7 +54,7 @@ private func ask(_ updater: Updater, _ dialog: UpdateDialog) async -> Task<NSApp
 @MainActor
 @Test func panelKeepsItsSizeInSettings() {
     _ = NSApplication.shared
-    for model in [AppModel(isDemo: true), AppModel(isDemo: false)] {
+    for model in [AppModel(isDemo: true), AppModel(isDemo: false, archive: Archive(folder: FileManager.default.temporaryDirectory.appending(path: "legroom-\(UUID().uuidString)")))] {
         let overview = NSHostingView(rootView: MenuBarPanel(model: model)).fittingSize
         #expect(NSHostingView(rootView: MenuBarPanel(model: model, showsSettings: true)).fittingSize == overview)
         // Settings has to fit in the shortest panel too.

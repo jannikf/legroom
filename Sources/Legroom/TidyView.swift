@@ -46,7 +46,7 @@ struct TidyPlan {
     /// The folder a file is in now, when it was sorted earlier.
     func place(of item: TidyItem) -> String? {
         let place = (item.path as NSString).deletingLastPathComponent
-        return place == folder ? nil : (place as NSString).lastPathComponent
+        return place.hasPrefix(folder + "/") ? String(place.dropFirst(folder.count + 1)) : nil
     }
 }
 
@@ -70,7 +70,7 @@ extension AppModel {
                     return nil
                 }
             }
-            let sorted = try await self.sortOnThisMac(items, again: tidier.filesToSortAgain(), tidier: tidier, existing: existing)
+            let sorted = try await self.sortOnThisMac(items, again: FolderPlanner.filesInFolders(in: tidier), folders: FolderPlanner.folders(in: tidier), tidier: tidier, existing: existing)
             return TidyPlan(tidier: tidier, folder: folder, items: sorted.0, existing: existing,
                             sorter: sorted.usedAI ? .appleIntelligence : .type, isSynced: synced)
         }
@@ -95,23 +95,27 @@ extension AppModel {
     }
 
     /// Groups what belongs together, then sorts the rest one by one. Nothing is sent anywhere.
-    func sortOnThisMac(_ items: [TidyItem], again: [TidyItem], tidier: Tidier, existing: [String]) async throws -> ([TidyItem], usedAI: Bool) {
-        let grouped = await Task.detached { await Grouper.group(items, again: again, in: tidier, existing: existing) }.value
+    func sortOnThisMac(_ items: [TidyItem], again: [TidyItem], folders: [TidyItem] = [], tidier: Tidier, existing: [String]) async throws -> ([TidyItem], usedAI: Bool) {
+        let grouped = await Task.detached { await Grouper.group(items, again: again, folders: folders, in: tidier, existing: existing) }.value
         try Task.checkCancellation()
         // What has found a group is settled. The rest is sorted one by one.
         let before = Dictionary(items.map { ($0.path, $0.destination) }) { first, _ in first }
         let settled = grouped.filter { $0.destination != .stay && $0.destination != before[$0.path] }
         let settledPaths = Set(settled.map(\.path))
-        let left = items.filter { !settledPaths.contains($0.path) }
+        var left = items.filter { !settledPaths.contains($0.path) }
+        let usesAI = Sorter.availability == .ready, loose = Set(items.map(\.path))
+        // "PDFs" doesn't say what a file is about, so a subject is better.
+        if usesAI { left += again.filter { Grouper.isVague(tidier.place(of: $0.path)) && !settledPaths.contains($0.path) } }
         let total = left.count { $0.destination == .stay }
         if case .looking = tidy { tidy = .looking(done: 0, total: total) }
-        if #available(macOS 26, *), Sorter.availability == .ready {
+        if #available(macOS 26, *), usesAI {
             let sorted = try await Sorter.sort(left, existing: existing) { done in
                 Task { @MainActor in
                     if case .looking(let before, _) = self.tidy, done > before { self.tidy = .looking(done: done, total: total) }
                 }
             }
-            return (settled + sorted, true)
+            // Those in a folder already only move to a subject.
+            return (settled + sorted.filter { loose.contains($0.path) || ($0.destination.path.map { !Grouper.names.contains($0) || Grouper.isSubject($0) } ?? false) }, true)
         }
         return (settled + Sorter.withoutLonelyFolders(tidier.sortedByType(left), existing: existing), false)
     }
@@ -124,7 +128,7 @@ extension AppModel {
     func setDestination(_ destination: TidyItem.Destination, for path: String) {
         guard case .suggested(var plan) = tidy, let index = plan.items.firstIndex(where: { $0.path == path }) else { return }
         // Where it already is, so there's nothing to move.
-        plan.items[index].destination = plan.place(of: plan.items[index]).map { .folder($0) } == destination ? .stay : destination
+        plan.items[index].destination = destination.path != nil && plan.place(of: plan.items[index]) == destination.path ? .stay : destination
         plan.skipped.remove(path)
         tidy = .suggested(plan)
     }
@@ -273,8 +277,8 @@ private struct TidyStart: View {
                         }
                     }
                     Button("Choose another folder…") { choosing = true }
-                    Text(usesService && OpenRouterKey.exists ? "Nothing moves until you accept. Whole folders can be suggested a better place too."
-                         : "Nothing moves until you accept. Files already in PDFs, Work and other folders Legroom sorts into can be suggested a better place. All other folders stay as they are.")
+                    Text(usesService && OpenRouterKey.exists ? "Nothing moves until you accept. Everything in the folder can be suggested a better place, however deep. Code and programs stay in one piece."
+                         : "Nothing moves until you accept. Legroom looks in all folders, except code and programs. Files in your own folders only move when their name matches a group, and whole folders can move too.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .disabled(model.isMoving)

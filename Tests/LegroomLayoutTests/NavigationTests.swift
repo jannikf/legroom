@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import Testing
+import LegroomCore
 @testable import Legroom
 
 @MainActor
@@ -93,7 +94,7 @@ private final class Measurements {
 @MainActor
 @Test func settingsOpenBeforeTheFirstScan() async throws {
     _ = NSApplication.shared
-    let model = AppModel(isDemo: false)
+    let model = AppModel(isDemo: false, archive: Archive(folder: FileManager.default.temporaryDirectory.appending(path: "legroom-\(UUID().uuidString)")))
     #expect(model.phase == .welcome)
     let measurements = Measurements()
     func root(_ page: Page) -> some View {

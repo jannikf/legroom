@@ -9,6 +9,15 @@ public struct TidyItem: Sendable, Identifiable, Hashable {
         /// A folder inside another one, for a big group.
         case subfolder(String, in: String)
         case bin(BinReason)
+
+        /// Below the folder being tidied, like "North Air/Policy".
+        public var path: String? {
+            switch self {
+            case .folder(let name): name
+            case .subfolder(let name, in: let parent): parent + "/" + name
+            case .stay, .bin: nil
+            }
+        }
     }
     public enum BinReason: Sendable, Hashable {
         /// The name of the identical file that stays.
@@ -77,7 +86,7 @@ public struct TidyRecord: Codable, Sendable, Equatable {
     public let date: Date
     public internal(set) var moves: [Move] = []
     var createdFolders: [String] = []
-    /// Folders Legroom sorts into that were left empty. Missing in records from before 0.2.
+    /// Folders that were left empty. Missing in records from before 0.2.
     var removedFolders: [String]?
 }
 
@@ -132,14 +141,37 @@ public struct Tidier: Sendable {
 
     // MARK: Looking
 
-    /// Files right in the folders Legroom sorts into, for finding better groups. Folders in them stay as they are.
-    public func filesToSortAgain() -> [TidyItem] {
-        existingFolders().filter { Grouper.sortedAgain.contains($0) }.flatMap { name in
-            ((try? Tidier(folder: folder + "/" + name, home: home).looseFiles()) ?? [])
+    /// Whether what's in this folder has to stay together: code, a program, a package like a Pages
+    /// document, or a folder a download program is using. Legroom never looks for things to move in one.
+    static func isClosed(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        if isPackage(name) || FolderPlanner.inUse.contains(name.lowercased()) || isProject(path) { return true }
+        if (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { return true }
+        return ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).contains {
+            ["app", "dll", "exe", "xcodeproj", "sln", "csproj"].contains(($0 as NSString).pathExtension.lowercased())
         }
     }
 
-    private static let unfinished: Set<String> = ["crdownload", "download", "part", "partial", "tmp", "icloud"]
+    /// Somewhere in this folder, reached only through ordinary folders: no links, nothing hidden, nothing closed.
+    func reaches(_ path: String) -> Bool {
+        guard path.hasPrefix(folder + "/") else { return false }
+        let parts = path.dropFirst(folder.count + 1).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.contains(where: { $0.isEmpty || $0.hasPrefix(".") }) else { return false }
+        var step = folder
+        for part in parts.dropLast() {
+            step += "/" + part
+            guard Self.isRealFolder(step), !Self.isClosed(step) else { return false }
+        }
+        return true
+    }
+
+    /// Where something in this folder is: "" at the top, otherwise like "Work/Plans".
+    public func place(of path: String) -> String {
+        let parent = (path as NSString).deletingLastPathComponent
+        return parent.hasPrefix(folder + "/") ? String(parent.dropFirst(folder.count + 1)) : ""
+    }
+
+    static let unfinished: Set<String> = ["crdownload", "download", "part", "partial", "tmp", "icloud"]
 
     /// Files right in the folder, except hidden ones and downloads that are still running.
     public func looseFiles() throws -> [TidyItem] {
@@ -202,7 +234,7 @@ public struct Tidier: Sendable {
     }
 
     /// For types that say what a file is, whatever it's called.
-    private static func certainFolder(for item: TidyItem) -> String? {
+    static func certainFolder(for item: TidyItem) -> String? {
         let name = item.name.lowercased()
         let isImage = ["jpg", "jpeg", "png", "heic", "gif", "tiff", "webp", "bmp", "raw", "dng", "cr2", "nef", "svg"].contains(item.fileExtension)
         let isVideo = ["mov", "mp4", "m4v", "avi", "mkv", "webm"].contains(item.fileExtension)
@@ -266,16 +298,14 @@ public struct Tidier: Sendable {
     /// Moves each item where it's set to go. Copies go to the Bin first, while the file they're
     /// a copy of is still where it was found.
     public func apply(_ items: [TidyItem], now: Date = .now) -> (record: TidyRecord, outcome: TidyOutcome) {
+        apply(items, now: now) { [home] path in Cleaner(home: home).moveToBin([path]).placeInBin[path] }
+    }
+
+    /// `binFolder` gets folders with nothing left but what Finder keeps there, and says where they went.
+    func apply(_ items: [TidyItem], now: Date = .now, binFolder: (String) -> String?) -> (record: TidyRecord, outcome: TidyOutcome) {
         var record = TidyRecord(folder: folder, date: now), outcome = TidyOutcome()
         let leaving = Set(items.filter { if case .bin = $0.destination { true } else { false } }.map(\.name))
         func isOurs(_ item: TidyItem) -> Bool { (item.path as NSString).deletingLastPathComponent == folder }
-        /// In a folder Legroom sorts into, directly inside this one. Such a file can move, but never to the Bin.
-        func isSortedAgain(_ item: TidyItem) -> Bool {
-            let place = (item.path as NSString).deletingLastPathComponent
-            return (place as NSString).deletingLastPathComponent == folder && Grouper.sortedAgain.contains((place as NSString).lastPathComponent)
-                && Self.isRealFolder(place)
-        }
-
         for item in items {
             guard case .bin(let reason) = item.destination else { continue }
             guard isOurs(item), !item.isFolder, item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
@@ -293,22 +323,22 @@ public struct Tidier: Sendable {
             }
         }
         // A folder that others go into stays where it is.
-        let receiving = Set(items.compactMap { item in
-            switch item.destination {
-            case .folder(let name), .subfolder(_, in: let name): name.lowercased()
-            case .stay, .bin: nil
-            }
-        })
-        for item in items {
+        let receiving = items.compactMap { $0.destination.path?.lowercased() }
+        // Files leave a folder before it moves itself, and inner folders before outer ones.
+        func depth(_ item: TidyItem) -> Int { item.path.count { $0 == "/" } }
+        let ordered = items.filter { !$0.isFolder } + items.filter(\.isFolder).sorted { depth($0) > depth($1) }
+        for item in ordered {
             let names: [String] = switch item.destination {
             case .folder(let name): [name]
             case .subfolder(let name, in: let parent): [parent, name]
             case .stay, .bin: []
             }
             guard !names.isEmpty else { continue }
-            guard isOurs(item) || (!item.isFolder && isSortedAgain(item)), item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
+            guard reaches(item.path), item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
             if let wrong = names.first(where: { !Self.isUsable($0) }) { outcome.failures[item.path] = "“\(wrong)” can’t be the name of a folder."; continue }
-            if item.isFolder, !FolderPlanner.canMove(folder: item.name) || receiving.contains(item.name.lowercased()) {
+            let current = String(item.path.dropFirst(folder.count + 1))
+            if item.isFolder, !FolderPlanner.canMove(folder: current)
+                || receiving.contains(where: { $0 == current.lowercased() || $0.hasPrefix(current.lowercased() + "/") }) {
                 outcome.failures[item.path] = "This folder has to stay where it is."
                 continue
             }
@@ -317,7 +347,7 @@ public struct Tidier: Sendable {
                 target += "/" + name
                 if mkdir(target, 0o755) == 0 {
                     record.createdFolders.append(target)
-                } else if !Self.isRealFolder(target) || Self.isProject(target) {
+                } else if !Self.isRealFolder(target) || Self.isClosed(target) {
                     blocked = name
                 }
             }
@@ -333,9 +363,20 @@ public struct Tidier: Sendable {
         }
         // The innermost first, or the outer ones aren't empty yet.
         for created in record.createdFolders.reversed() where rmdir(created) == 0 { record.createdFolders.removeAll { $0 == created } }
-        // Only what's completely empty: rmdir refuses anything else.
-        let left = Set(record.moves.map { ($0.from as NSString).deletingLastPathComponent }).subtracting([folder])
-        record.removedFolders = left.sorted().filter { Grouper.sortedAgain.contains(($0 as NSString).lastPathComponent) && rmdir($0) == 0 }
+        // Then the folders that were left empty, from the inside out.
+        var left: Set<String> = [], removed: [String] = []
+        for move in record.moves {
+            var step = (move.from as NSString).deletingLastPathComponent
+            while step.hasPrefix(folder + "/") { left.insert(step); step = (step as NSString).deletingLastPathComponent }
+        }
+        for path in left.sorted(by: { ($0.count { $0 == "/" }, $1) > ($1.count { $0 == "/" }, $0) }) where Self.isRealFolder(path) {
+            if rmdir(path) == 0 {
+                removed.append(path)
+            } else if (try? FileManager.default.contentsOfDirectory(atPath: path)) == [".DS_Store"], let place = binFolder(path) {
+                record.moves.append(.init(from: path, to: place))
+            }
+        }
+        record.removedFolders = removed
         return (record, outcome)
     }
 
@@ -357,9 +398,9 @@ public struct Tidier: Sendable {
     public static func undo(_ record: TidyRecord) -> (left: TidyRecord, outcome: TidyOutcome) {
         var left = record, outcome = TidyOutcome()
         left.moves = []
-        for removed in record.removedFolders ?? [] { mkdir(removed, 0o755) }
-        left.removedFolders = nil
+        let removed = (record.removedFolders ?? []).sorted()
         for move in record.moves.reversed() {
+            for folder in removed where move.from.hasPrefix(folder + "/") { mkdir(folder, 0o755) }
             if renamex_np(move.to, move.from, UInt32(RENAME_EXCL)) == 0 {
                 outcome.done += 1
             } else {
@@ -368,6 +409,7 @@ public struct Tidier: Sendable {
                 left.moves.insert(move, at: 0)
             }
         }
+        if left.moves.isEmpty { left.removedFolders = nil }
         left.createdFolders = record.createdFolders.reversed().filter { rmdir($0) != 0 && errno != ENOENT }.reversed()
         return (left, outcome)
     }

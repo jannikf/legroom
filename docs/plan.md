@@ -30,7 +30,14 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 - [x] The design of the menu bar panel
 - [x] Tidy up: groups files that share a name, and Apple Intelligence suggests folders for the rest, with undo
 - [ ] Tried on a real Mac, with and without Full Disk Access
-- [ ] Release secrets added, first release published
+- [x] First release published
+
+## 0.2: tidying everything
+
+- [x] Tidy up looks in every folder, moves whole folders, and makes subfolders in large ones
+- [x] Optional planning through OpenRouter, from names only
+- [x] The last scan is there when Legroom opens, and is measured again in the background
+- [x] The same settings in the menu bar panel and on the Settings page
 
 ## Later
 

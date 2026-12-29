@@ -87,8 +87,11 @@ enum Demo {
             model.tidy = .asking(TidyRequest(tidier: nil, folder: home + "/Downloads", loose: [], entries: [
                 .init(item: loose("Boarding pass CPH-LIS.pdf", 0.3, .stay)), .init(item: loose("Hotel Lisboa confirmation.pdf", 0.2, .stay)), .init(item: loose("asdf.pdf", 0.6, .stay)),
                 .init(item: loose("Work/north_air_budget.xlsx", 0.3, .stay), place: "Work"),
-                .init(item: TidyItem(path: home + "/Downloads/Cabin photos", bytes: 0, isFolder: true, destination: .stay), inside: ["wing.jpg", "seat 29B.jpg"]),
-                .init(item: TidyItem(path: home + "/Downloads/old-website", bytes: 0, isFolder: true, destination: .stay), isDelicate: true),
+                .init(item: TidyItem(path: home + "/Downloads/Cabin photos", bytes: 0, isFolder: true, destination: .stay)),
+                .init(item: loose("Cabin photos/wing.jpg", 2, .stay), place: "Cabin photos"),
+                .init(item: TidyItem(path: home + "/Downloads/Cabin photos/Row 29", bytes: 0, isFolder: true, destination: .stay), place: "Cabin photos"),
+                .init(item: loose("Cabin photos/Row 29/seat 29B.jpg", 2, .stay), place: "Cabin photos/Row 29"),
+                .init(item: TidyItem(path: home + "/Downloads/old-website", bytes: 0, isFolder: true, destination: .stay), isClosed: true, isDelicate: true),
             ], existing: [], isSynced: false, model: FolderPlanner.models[0], left: [home + "/Downloads/Work/north_air_budget.xlsx"]))
         }
         if UserDefaults.standard.bool(forKey: "LegroomCollect") {
@@ -130,7 +133,8 @@ enum Demo {
     @MainActor static func snapshotIfAsked() {
         guard CommandLine.arguments.contains("-LegroomDemo"),
               let file = UserDefaults.standard.string(forKey: "LegroomSnapshot") else { return }
-        if UserDefaults.standard.bool(forKey: "LegroomDark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        // Not what this Mac happens to be set to.
+        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "LegroomDark") ? .darkAqua : .aqua)
         let compact = UserDefaults.standard.bool(forKey: "LegroomCompact")
         NSApp.windows.first(where: \.isVisible)?.setContentSize(compact ? NSSize(width: 820, height: 560) : NSSize(width: 1080, height: 800))
         if UserDefaults.standard.string(forKey: "LegroomPage") == "menubar" { snapshotMenuBar(to: file); return }

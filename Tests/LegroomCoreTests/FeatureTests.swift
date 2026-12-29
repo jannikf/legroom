@@ -205,6 +205,24 @@ private func node(_ path: String, _ bytes: Int64, _ children: [FileNode] = []) -
         #expect(FreeingPlan(target: 500, findings: all).alsoConsider.map(\.id) == ["docker"])
     }
 
+    @Test func theLastScanComesBackAsItWas() throws {
+        let home = try TemporaryHome()
+        let archive = Archive(folder: URL(fileURLWithPath: home.path + "/last"))
+        #expect(archive.lastScan() == nil)
+        let file = FileNode(name: "a \"b\".mov", path: "/Users/sam/a \"b\".mov", bytes: 70, isDirectory: false, purgeable: 20)
+        let sam = FileNode(name: "sam", path: "/Users/sam", bytes: 90, isDirectory: true, children: [file], purgeable: 20)
+        let users = FileNode(name: "Users", path: "/Users", bytes: 90, isDirectory: true, children: [sam, FileNode(name: "x", path: "/Users/x", bytes: 0, isDirectory: true)], purgeable: 20)
+        let root = FileNode(name: "Macintosh HD", path: "/", bytes: 100, isDirectory: true, children: [users], purgeable: 20)
+        func flat(_ node: FileNode) -> [String] { ["\(node.name)|\(node.path)|\(node.bytes)|\(node.purgeable)|\(node.isDirectory)"] + node.children.flatMap(flat) }
+        let date = Date(timeIntervalSince1970: 5)
+        try archive.keep(SavedScan(root: root, blocked: ["/private/x"], date: date, hadFullAccess: true, comparedWith: Date(timeIntervalSince1970: 2)))
+        let back = try #require(archive.lastScan())
+        #expect(flat(back.root) == flat(root) && back.blocked == ["/private/x"] && back.date == date && back.hadFullAccess && back.comparedWith == Date(timeIntervalSince1970: 2))
+        // Damaged is the same as none.
+        try Data("{".utf8).write(to: URL(fileURLWithPath: home.path + "/last/LastScan.json"))
+        #expect(archive.lastScan() == nil)
+    }
+
     @Test func archiveKeepsTheNewestScans() throws {
         let home = try TemporaryHome()
         let archive = Archive(folder: URL(fileURLWithPath: home.path + "/archive"))
