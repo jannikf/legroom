@@ -67,12 +67,10 @@ struct MenuBarLabel: View {
 
     var body: some View {
         let passenger = PassengerStatus(usage: usage, warnBelowGB: warnBelow)
-        HStack(spacing: 4) {
-            Image(nsImage: passenger.icon)
-            if showsSpace, let usage { Text(usage.available.sizeText).monospacedDigit() }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Legroom — \(passenger.title)")
+        // The menu bar ignores spacing and fonts in here, so the amount is part of the image.
+        Image(nsImage: showsSpace ? passenger.icon(beside: usage?.available.sizeText) : passenger.icon)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Legroom — \(passenger.title)")
     }
 }
 
@@ -160,7 +158,7 @@ struct MenuBarPanel: View {
     }
 }
 
-private extension View {
+extension View {
     func menuCard() -> some View {
         background(Theme.surface)
             .clipShape(.rect(cornerRadius: 16))
@@ -407,7 +405,7 @@ private struct MenuFooter: View {
 }
 
 /// Checks without leaving the panel. `MenuUpdate` shows what comes of it.
-private struct MenuUpdateButton: View {
+struct MenuUpdateButton: View {
     var body: some View {
         let updater = Updater.shared
         if updater.isBusy, updater.panelDialog == nil {
@@ -467,46 +465,24 @@ private struct MenuUpdate: View {
     }
 }
 
-/// "Show in the menu bar" is only on the Settings page: turning it off here would close the
-/// panel, and could leave Legroom running with nothing to click.
+/// The same settings as on the Settings page. They scroll, because the panel keeps its size.
 private struct MenuSettings: View {
     let back: () -> Void
     let openPage: () -> Void
-    @AppStorage(SettingsKey.autoUpdate) private var autoUpdate = true
 
     var body: some View {
         VStack(spacing: 12) {
             ZStack {
                 Text("Settings").font(.headline).accessibilityAddTraits(.isHeader)
                 HStack {
-                    Button("Back", systemImage: "chevron.backward", action: back)
+                    Button("Back", systemImage: "chevron.backward", action: back).buttonStyle(.borderless)
                     Spacer()
                 }
             }
             .padding(.horizontal, 5)
-            VStack(alignment: .leading, spacing: 12) { MenuBarOptions() }
-                .padding(14)
-                .menuCard()
-            VStack(alignment: .leading, spacing: 12) {
-                Toggle(isOn: $autoUpdate) {
-                    Text("Check for updates every day").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                HStack {
-                    Text("Version \(Updater.shared.currentVersion)")
-                    Spacer()
-                    MenuUpdateButton()
-                }
+            ScrollView {
+                VStack(spacing: 12) { AllSettings(inPanel: true, leavingPanel: openPage) }
             }
-            .padding(14)
-            .menuCard()
-            HStack {
-                Button("All settings in Legroom", systemImage: "macwindow", action: openPage)
-                Spacer()
-            }
-            .font(.callout)
-            .padding(.horizontal, 5)
         }
-        .toggleStyle(.switch)
-        .buttonStyle(.borderless)
     }
 }

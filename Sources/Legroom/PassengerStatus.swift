@@ -27,6 +27,23 @@ enum PassengerStatus: CaseIterable {
         }
     }
 
+    /// The icon with an amount next to it, a little smaller than the clock so it doesn't crowd the menu bar.
+    func icon(beside amount: String?) -> NSImage {
+        let icon = icon
+        guard let amount else { return icon }
+        let text = NSAttributedString(string: amount, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.black,
+        ])
+        let gap: CGFloat = 7, size = text.size()
+        let image = NSImage(size: NSSize(width: icon.size.width + gap + ceil(size.width), height: icon.size.height), flipped: false) { _ in
+            icon.draw(in: NSRect(origin: .zero, size: icon.size))
+            text.draw(at: NSPoint(x: icon.size.width + gap, y: (icon.size.height - size.height) / 2))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     /// Same footprint in every state so nearby menu items never shift.
     var icon: NSImage {
         let image = NSImage(size: NSSize(width: 27, height: 18), flipped: false) { _ in

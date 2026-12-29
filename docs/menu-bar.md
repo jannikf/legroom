@@ -30,7 +30,7 @@ The panel is 380 points wide. The boarding pass follows the passenger in the men
 | Clear out, with the size of what comes back by itself | After a scan, when there is any |
 | Tidy Downloads, with the number of loose files. Starts the suggestions | Always; the number once Legroom may look |
 | Open Legroom, Settings, Check for Updates, Quit | Always |
-| Settings, in place of the rest, with a way back and to the full page | After choosing Settings |
+| Settings, in place of the rest, with a way back. The same ones as on the Settings page | After choosing Settings |
 | What a check for updates found, and its progress. Nothing opens in a window | After choosing Check for Updates |
 
 ## What has to stay

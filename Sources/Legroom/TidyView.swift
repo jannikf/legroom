@@ -5,7 +5,15 @@ import SwiftUI
 enum TidyState {
     case choosing
     case looking(done: Int, total: Int)
+    /// Showing which names would be sent.
+    case asking(TidyRequest)
+    case planning(String)
     case suggested(TidyPlan)
+}
+
+enum TidySorter {
+    case type, appleIntelligence
+    case service(String, cost: Double?)
 }
 
 struct TidyPlan {
@@ -13,49 +21,99 @@ struct TidyPlan {
     let folder: String
     var items: [TidyItem]
     let existing: [String]
-    let usedAI: Bool
+    let sorter: TidySorter
     let isSynced: Bool
+    /// Code and programs, which can break when they move.
+    var delicate: Set<String> = []
     var skipped: Set<String> = []
 
     var accepted: [TidyItem] { items.filter { $0.destination != .stay && !skipped.contains($0.path) } }
     var folders: [String] {
-        Set(items.compactMap { if case .folder(let name) = $0.destination { name } else { nil } }).sorted()
+        Set(items.compactMap {
+            switch $0.destination {
+            case .folder(let name), .subfolder(_, in: let name): name
+            case .stay, .bin: nil
+            }
+        }).sorted()
+    }
+    /// Each folder, followed by the ones inside it.
+    var destinations: [TidyItem.Destination] {
+        folders.flatMap { folder in
+            [.folder(folder)] + Set(items.compactMap { if case .subfolder(let name, in: folder) = $0.destination { name } else { nil } })
+                .sorted().map { .subfolder($0, in: folder) }
+        }
+    }
+    /// The folder a file is in now, when it was sorted earlier.
+    func place(of item: TidyItem) -> String? {
+        let place = (item.path as NSString).deletingLastPathComponent
+        return place == folder ? nil : (place as NSString).lastPathComponent
     }
 }
 
 extension AppModel {
     func suggestTidying(_ folder: String) {
         guard !isDemo, !isMoving else { return }
-        let home = home
+        let home = home, defaults = UserDefaults.standard
+        let service = defaults.bool(forKey: SettingsKey.openRouter) && OpenRouterKey.exists
+            ? FolderPlanner.models.first { $0.id == defaults.string(forKey: SettingsKey.openRouterModel) } ?? FolderPlanner.models[0] : nil
+        startTidying {
+            let tidier = try Tidier(folder: folder, home: home)
+            let (items, existing, synced) = try await Task.detached {
+                (try tidier.sortedByRules(tidier.looseFiles()), tidier.existingFolders(),
+                 FileManager.default.isUbiquitousItem(at: URL(fileURLWithPath: folder)))
+            }.value
+            if let service {
+                let entries = await Task.detached { FolderPlanner.entries(for: items, in: tidier) }.value
+                try Task.checkCancellation()
+                if !entries.isEmpty {
+                    self.tidy = .asking(TidyRequest(tidier: tidier, folder: folder, loose: items, entries: entries, existing: existing, isSynced: synced, model: service))
+                    return nil
+                }
+            }
+            let sorted = try await self.sortOnThisMac(items, again: tidier.filesToSortAgain(), tidier: tidier, existing: existing)
+            return TidyPlan(tidier: tidier, folder: folder, items: sorted.0, existing: existing,
+                            sorter: sorted.usedAI ? .appleIntelligence : .type, isSynced: synced)
+        }
+    }
+
+    /// Shows the plan `work` comes up with, or goes `back` to what was asked when it fails.
+    func startTidying(planning service: String? = nil, back: TidyRequest? = nil, _ work: @escaping @MainActor () async throws -> TidyPlan?) {
         tidyTask?.cancel()
-        tidy = .looking(done: 0, total: 0)
+        tidy = service.map { .planning($0) } ?? .looking(done: 0, total: 0)
         tidyTask = Task {
             do {
-                let tidier = try Tidier(folder: folder, home: home)
-                let (items, existing, synced) = try await Task.detached {
-                    (try tidier.sortedByRules(tidier.looseFiles()), tidier.existingFolders(),
-                     FileManager.default.isUbiquitousItem(at: URL(fileURLWithPath: folder)))
-                }.value
-                let total = items.count { $0.destination == .stay }
-                tidy = .looking(done: 0, total: total)
-                var sorted: [TidyItem]?
-                if #available(macOS 26, *), Sorter.availability == .ready {
-                    sorted = try await Sorter.sort(items, existing: existing) { done in
-                        Task { @MainActor in
-                            if case .looking(let before, _) = self.tidy, done > before { self.tidy = .looking(done: done, total: total) }
-                        }
-                    }
-                }
+                let plan = try await work()
                 try Task.checkCancellation()
-                tidy = .suggested(TidyPlan(tidier: tidier, folder: folder,
-                                           items: sorted ?? Sorter.withoutLonelyFolders(tidier.sortedByType(items), existing: existing),
-                                           existing: existing, usedAI: sorted != nil, isSynced: synced))
+                if let plan { tidy = .suggested(plan) }
             } catch {
                 guard !Task.isCancelled else { return }
-                tidy = .choosing
-                notice = Notice(title: String(localized: "Legroom can’t tidy this folder"), text: error.localizedDescription)
+                tidy = back.map { .asking($0) } ?? .choosing
+                notice = Notice(title: service == nil ? String(localized: "Legroom can’t tidy this folder") : String(localized: "No plan this time"),
+                                text: error.localizedDescription)
             }
         }
+    }
+
+    /// Groups what belongs together, then sorts the rest one by one. Nothing is sent anywhere.
+    func sortOnThisMac(_ items: [TidyItem], again: [TidyItem], tidier: Tidier, existing: [String]) async throws -> ([TidyItem], usedAI: Bool) {
+        let grouped = await Task.detached { await Grouper.group(items, again: again, in: tidier, existing: existing) }.value
+        try Task.checkCancellation()
+        // What has found a group is settled. The rest is sorted one by one.
+        let before = Dictionary(items.map { ($0.path, $0.destination) }) { first, _ in first }
+        let settled = grouped.filter { $0.destination != .stay && $0.destination != before[$0.path] }
+        let settledPaths = Set(settled.map(\.path))
+        let left = items.filter { !settledPaths.contains($0.path) }
+        let total = left.count { $0.destination == .stay }
+        if case .looking = tidy { tidy = .looking(done: 0, total: total) }
+        if #available(macOS 26, *), Sorter.availability == .ready {
+            let sorted = try await Sorter.sort(left, existing: existing) { done in
+                Task { @MainActor in
+                    if case .looking(let before, _) = self.tidy, done > before { self.tidy = .looking(done: done, total: total) }
+                }
+            }
+            return (settled + sorted, true)
+        }
+        return (settled + Sorter.withoutLonelyFolders(tidier.sortedByType(left), existing: existing), false)
     }
 
     func stopTidying() {
@@ -65,7 +123,8 @@ extension AppModel {
 
     func setDestination(_ destination: TidyItem.Destination, for path: String) {
         guard case .suggested(var plan) = tidy, let index = plan.items.firstIndex(where: { $0.path == path }) else { return }
-        plan.items[index].destination = destination
+        // Where it already is, so there's nothing to move.
+        plan.items[index].destination = plan.place(of: plan.items[index]).map { .folder($0) } == destination ? .stay : destination
         plan.skipped.remove(path)
         tidy = .suggested(plan)
     }
@@ -76,14 +135,21 @@ extension AppModel {
         tidy = .suggested(plan)
     }
 
-    func renameFolder(_ old: String, to new: String) {
+    func renameFolder(_ old: TidyItem.Destination, to new: String) {
         let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard case .suggested(var plan) = tidy, new != old, !new.isEmpty else { return }
+        guard case .suggested(var plan) = tidy, !new.isEmpty else { return }
         guard Tidier.isUsable(new) else {
             notice = Notice(title: String(localized: "Choose another name"), text: String(localized: "“\(new)” can’t be the name of a folder."))
             return
         }
-        for index in plan.items.indices where plan.items[index].destination == .folder(old) { plan.items[index].destination = .folder(new) }
+        for index in plan.items.indices {
+            switch (old, plan.items[index].destination) {
+            case (.folder(let name), .folder(let folder)) where folder == name: plan.items[index].destination = .folder(new)
+            case (.folder(let name), .subfolder(let inner, in: let folder)) where folder == name: plan.items[index].destination = .subfolder(inner, in: new)
+            case (.subfolder(_, in: let parent), let destination) where destination == old: plan.items[index].destination = .subfolder(new, in: parent)
+            default: break
+            }
+        }
         tidy = .suggested(plan)
     }
 
@@ -103,7 +169,7 @@ extension AppModel {
             // Other pages may list files where they no longer are.
             forgetPages()
             tidy = .choosing
-            report(outcome, title: String(localized: "\(outcome.done) files tidied"),
+            report(outcome, title: String(localized: "\(outcome.done) items tidied"),
                    text: String(localized: "Nothing was deleted. You can put everything back from this page."))
         }
     }
@@ -121,7 +187,7 @@ extension AppModel {
             }.value
             lastTidy = left.moves.isEmpty ? nil : left
             forgetPages()
-            report(outcome, title: String(localized: "\(outcome.done) files put back"), text: String(localized: "They’re where they were before."))
+            report(outcome, title: String(localized: "\(outcome.done) items put back"), text: String(localized: "They’re where they were before."))
         }
     }
 
@@ -148,6 +214,14 @@ struct TidyView: View {
                 Button("Cancel") { model.stopTidying() }.keyboardShortcut(.cancelAction)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .asking(let request): TidyConsent(model: model, request: request)
+        case .planning(let service):
+            VStack(spacing: 14) {
+                ProgressView().progressViewStyle(.linear).frame(width: 260)
+                Text("\(service) is planning the folders. This can take a minute.").foregroundStyle(.secondary)
+                Button("Cancel") { model.stopTidying() }.keyboardShortcut(.cancelAction)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .suggested(let plan): TidySuggestions(model: model, plan: plan)
         }
     }
@@ -162,12 +236,17 @@ private struct TidyStart: View {
                           Place(id: "Documents", title: "Documents", symbol: "doc.on.doc.fill", color: Theme.mint),
                           Place(id: "Desktop", title: "Desktop", symbol: "menubar.dock.rectangle", color: Theme.peach)]
 
+    @AppStorage(SettingsKey.openRouter) private var usesService = false
+
     private var explanation: LocalizedStringKey {
-        switch Sorter.availability {
-        case .ready: "Apple Intelligence reads the names and first lines of loose files, and suggests a folder for each. It runs on this Mac, so nothing is sent anywhere."
-        case .turnedOff: "Turn on Apple Intelligence in System Settings to sort files by what they’re about. Without it, Legroom sorts them by type."
-        case .preparing: "Apple Intelligence is still being downloaded. Until it’s ready, Legroom sorts files by type."
-        case .unsupported: "Legroom sorts files by type. Sorting them by what they’re about takes macOS 26 and a Mac with Apple Intelligence."
+        if usesService, OpenRouterKey.exists {
+            return "Legroom shows you the names of files and folders first. The ones you agree to are sent to an AI service through OpenRouter, which plans the folders. You can change this in Settings."
+        }
+        return switch Sorter.availability {
+        case .ready: "Legroom groups files that belong together by their names and first pages, and Apple Intelligence suggests a folder for the rest. It all runs on this Mac, so nothing is sent anywhere."
+        case .turnedOff: "Legroom groups files that belong together, and sorts the rest by type. Turn on Apple Intelligence in System Settings to sort those by what they’re about too."
+        case .preparing: "Legroom groups files that belong together, and sorts the rest by type until Apple Intelligence has been downloaded."
+        case .unsupported: "Legroom groups files that belong together, and sorts the rest by type. Nothing is sent anywhere."
         }
     }
 
@@ -194,7 +273,8 @@ private struct TidyStart: View {
                         }
                     }
                     Button("Choose another folder…") { choosing = true }
-                    Text("Nothing moves until you accept. Folders and what’s in them stay as they are.")
+                    Text(usesService && OpenRouterKey.exists ? "Nothing moves until you accept. Whole folders can be suggested a better place too."
+                         : "Nothing moves until you accept. Files already in PDFs, Work and other folders Legroom sorts into can be suggested a better place. All other folders stay as they are.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .disabled(model.isMoving)
@@ -218,7 +298,7 @@ private struct LastTidyCard: View {
             CabinIcon(symbol: "arrow.uturn.backward", color: Theme.lavender)
             VStack(alignment: .leading, spacing: 2) {
                 Text("You tidied \(shorten(record.folder)) \(record.date.agoText)").font(.headline)
-                Text("\(record.moves.count) files moved").foregroundStyle(.secondary)
+                Text("\(record.moves.count) items moved").foregroundStyle(.secondary)
             }
             Spacer()
             Button("Put everything back", action: undo).disabled(busy)
@@ -233,22 +313,35 @@ private struct TidySuggestions: View {
 
     var body: some View {
         let accepted = plan.accepted.count
+        let introduction: LocalizedStringKey = switch plan.sorter {
+        case .type: "Files that share words are grouped, and the rest is sorted by type. Untick what should stay, or choose another folder."
+        case .appleIntelligence: "Files that share words are grouped, and Apple Intelligence sorts the rest. It can get things wrong, so untick what should stay, or choose another folder."
+        case .service(let name, let cost?): "Planned by \(name) for $\(String(format: "%.2f", max(cost, 0.01))). It can get things wrong, so untick what should stay, or choose another folder."
+        case .service(let name, nil): "Planned by \(name). It can get things wrong, so untick what should stay, or choose another folder."
+        }
         VStack(spacing: 0) {
             ResultsScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Suggestions for \(model.shorten(plan.folder))").font(.title2.bold())
-                        Text(plan.usedAI ? "Apple Intelligence can get things wrong. Untick what should stay, or choose another folder for a file."
-                                         : "Sorted by type. Untick what should stay, or choose another folder for a file.")
+                        Text(introduction)
                             .foregroundStyle(.secondary)
                         if plan.isSynced {
                             Label("This folder is in iCloud, so files move on your other devices too.", systemImage: "icloud").font(.callout)
                         }
                     }
-                    ForEach(plan.folders, id: \.self) { name in
-                        TidyGroup(model: model, plan: plan, title: name, symbol: "folder.fill", color: Theme.mint,
-                                  isNew: !plan.existing.contains { $0.caseInsensitiveCompare(name) == .orderedSame },
-                                  items: plan.items.filter { $0.destination == .folder(name) })
+                    ForEach(plan.destinations, id: \.self) { destination in
+                        let items = plan.items.filter { $0.destination == destination }
+                        switch destination {
+                        case .folder(let name):
+                            TidyGroup(model: model, plan: plan, title: name, symbol: "folder.fill", color: Theme.mint,
+                                      renames: plan.existing.contains { $0.caseInsensitiveCompare(name) == .orderedSame } ? nil : destination, items: items)
+                        case .subfolder(let name, in: let parent):
+                            TidyGroup(model: model, plan: plan, title: name, symbol: "folder.fill", color: Theme.mint,
+                                      parent: parent, renames: destination, items: items)
+                                .padding(.leading, 28)
+                        case .stay, .bin: EmptyView()
+                        }
                     }
                     let leaving = plan.items.filter { if case .bin = $0.destination { true } else { false } }
                     if !leaving.isEmpty {
@@ -264,7 +357,7 @@ private struct TidySuggestions: View {
                 }
             }
             HStack(spacing: 12) {
-                Text(accepted == 1 ? "1 file will move" : "\(accepted) files will move").font(.headline).monospacedDigit()
+                Text(accepted == 1 ? "1 item will move" : "\(accepted) items will move").font(.headline).monospacedDigit()
                 Spacer()
                 Button("Start over") { model.stopTidying() }
                 Button("Accept suggestions") { model.acceptTidying() }
@@ -286,20 +379,22 @@ private struct TidyGroup: View {
     let title: String
     let symbol: String
     let color: Color
+    /// The folder this one goes in.
+    var parent: String?
     /// A folder that doesn't exist yet can still get another name.
-    var isNew = false
+    var renames: TidyItem.Destination?
     let items: [TidyItem]
     @State private var name = ""
     @FocusState private var isNaming: Bool
 
-    private var canMove: Bool { items[0].destination != .stay }
+    private var canMove: Bool { items.contains { $0.destination != .stay } }
 
     var body: some View {
         let on = items.count { !plan.skipped.contains($0.path) }
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 CabinIcon(symbol: symbol, color: color)
-                if isNew {
+                if renames != nil {
                     TextField("Folder name", text: $name)
                         .textFieldStyle(.plain).font(.headline).frame(maxWidth: 220)
                         .focused($isNaming)
@@ -307,13 +402,14 @@ private struct TidyGroup: View {
                         .onSubmit { rename() }
                         .onChange(of: isNaming) { if !isNaming { rename() } }
                         .help("Click to rename")
+                    if let parent { Text("in \(parent)").foregroundStyle(.secondary).lineLimit(1) }
                     Text("New").font(.caption.bold()).padding(.horizontal, 7).padding(.vertical, 2)
                         .foregroundStyle(Theme.ink).background(Theme.marigold, in: .capsule)
                 } else {
                     Text(title).font(.headline)
                 }
                 Spacer()
-                Text(items.count == 1 ? "1 file" : "\(items.count) files").foregroundStyle(.secondary)
+                Text(items.count == 1 ? "1 item" : "\(items.count) items").foregroundStyle(.secondary)
                 if canMove {
                     Button(on > 0 ? "Untick all" : "Tick all") { model.setSkipped(on > 0, items.map(\.path)) }
                 }
@@ -325,7 +421,7 @@ private struct TidyGroup: View {
 
     private func rename() {
         if name.trimmingCharacters(in: .whitespaces).isEmpty { name = title }
-        model.renameFolder(title, to: name)
+        if let renames, name != title { model.renameFolder(renames, to: name) }
     }
 }
 
@@ -348,12 +444,22 @@ private struct TidyRow: View {
                 Toggle("Move \(item.name)", isOn: Binding(get: { !plan.skipped.contains(item.path) }, set: { model.setSkipped(!$0, [item.path]) }))
                     .labelsHidden()
             }
+            if item.isFolder { Image(systemName: "folder.fill").foregroundStyle(.secondary).accessibilityLabel("Folder") }
             Text(item.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+            if let place = plan.place(of: item) { Text("from \(place)").font(.callout).foregroundStyle(.secondary).lineLimit(1) }
             if let reason { Text(reason).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-            Text(item.bytes.sizeText).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            if plan.delicate.contains(item.path) {
+                Text("Code or a program").font(.callout).foregroundStyle(.secondary).help("It may stop working when it moves, so it’s only moved if you tick it.")
+            }
+            Text(item.isFolder ? String(localized: "Whole folder") : item.bytes.sizeText).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             Menu("Move to") {
                 ForEach(Set(plan.folders + plan.existing).sorted(), id: \.self) { name in
                     Button(name) { model.setDestination(.folder(name), for: item.path) }
+                }
+                ForEach(plan.destinations, id: \.self) { destination in
+                    if case .subfolder(let name, in: let parent) = destination {
+                        Button("\(parent) › \(name)") { model.setDestination(destination, for: item.path) }
+                    }
                 }
                 if item.destination != .stay {
                     Divider()

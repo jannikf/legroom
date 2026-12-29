@@ -10,6 +10,8 @@ enum SettingsKey {
     static let menuBar = "showsInMenuBar"
     static let menuBarShowsSpace = "menuBarShowsSpace"
     static let warnBelowGB = "warnBelowGB"
+    static let openRouter = "plansWithOpenRouter"
+    static let openRouterModel = "openRouterModel"
 }
 
 /// The last scan, and what can be done about it.

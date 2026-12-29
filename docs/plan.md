@@ -7,7 +7,7 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 1. **Explain before clearing.** Nothing can be cleared without saying what it is and what happens next.
 2. **Delete only what comes back by itself.** Everything else goes to the Bin, or stays put with directions.
 3. **Say what isn’t known.** Space that can’t be read is shown as its own amount.
-4. **Nothing leaves the Mac.** The only network traffic is the update check.
+4. **Nothing leaves the Mac unless you send it.** The only network traffic is the update check, and names of files for tidying if you turn on OpenRouter. It’s off by default, shows the names before each request, and never sends contents.
 
 ## 0.1: the foundation
 
@@ -28,7 +28,7 @@ Legroom answers three questions: what’s filling my Mac, can it go, and what wo
 - [x] A menu bar panel, with a warning when space is running out
 - [x] [Passenger menu bar icon](menu-bar.md) with three storage levels
 - [x] The design of the menu bar panel
-- [x] Tidy up: Apple Intelligence suggests folders for loose files, with undo
+- [x] Tidy up: groups files that share a name, and Apple Intelligence suggests folders for the rest, with undo
 - [ ] Tried on a real Mac, with and without Full Disk Access
 - [ ] Release secrets added, first release published
 

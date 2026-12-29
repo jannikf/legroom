@@ -30,7 +30,7 @@
 
 - **Overview.** What fills the disk, what macOS hides, what it clears by itself, and what has grown since an earlier scan.
 - **Clear out.** Caches, AI models, build files and more, each explained. Say how much room you need, and Legroom finds the least painful way there.
-- **Tidy up.** Apple Intelligence suggests a folder for each loose file in Downloads, Documents or any other folder. Nothing moves until you accept, and you can put everything back.
+- **Tidy up.** Files that belong together get a folder, in Downloads, Documents or any other folder. Apple Intelligence suggests a place for the rest. Nothing moves until you accept, and you can put everything back.
 - **Explore.** Every folder as a list or a map, with an explanation of the ones it knows.
 - **Large and old files, duplicates and similar photos.** Collect what you don’t want from any page, then move it all to the Bin together. Your Photos library isn’t touched.
 - **Apps.** Remove an app with its leftovers, and find what deleted apps left behind.
@@ -54,7 +54,8 @@ On first launch, turn on **Full Disk Access** (System Settings → Privacy & Sec
 - Files that only exist in iCloud take no space, so they aren’t counted. Legroom never downloads them.
 - Moving something to the Bin frees the space once you empty the Bin.
 - Erasing a simulator, removing Docker images and deleting a snapshot can’t be undone. Legroom asks first.
-- Tidying reads file names and first lines on your Mac, with macOS 26 and Apple Intelligence on. Fonts, books, 3D models and media go by type, and so does anything it can’t place. Without Apple Intelligence, everything does. Only identical copies and installers over a month old are suggested for the Bin.
+- Tidying reads file names and first pages on your Mac, and groups files that share a name, like a company or a project. With macOS 26 and Apple Intelligence on, the rest is sorted by subject. Fonts, books and 3D models go by type, and so does anything it can’t place. Files already in PDFs, Work and other folders Legroom sorts into can be suggested a better place. Only identical copies and installers over a month old are suggested for the Bin.
+- For smarter tidying, turn on OpenRouter in Settings and add your own key. An AI service then plans the folders from the names of files and folders, never their contents. You see the names before each request and can leave any out. Only services that say they keep nothing are used, and the key stays in your keychain. It’s off by default.
 - Legroom keeps folder sizes from earlier scans, and a list of what you cleared, on your Mac only.
 
 ## Building from source
