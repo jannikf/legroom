@@ -75,11 +75,24 @@ enum Demo {
         if UserDefaults.standard.bool(forKey: "LegroomTidied") {
             model.tidy = .suggested(TidyPlan(folder: home + "/Downloads", items: [
                 loose("Boarding pass CPH-LIS.pdf", 0.3, .folder("Travel")), loose("Hotel Lisboa confirmation.pdf", 0.2, .folder("Travel")),
+                loose("North Air fleet.pdf", 1.2, .folder("North Air")), loose("Work/north_air_budget.xlsx", 0.3, .folder("North Air")),
+                loose("North Air policy - crew.pdf", 0.2, .subfolder("Policy", in: "North Air")), loose("Work/North Air policy - fuel.docx", 0.1, .subfolder("Policy", in: "North Air")),
                 loose("Payslip November.pdf", 0.1, .folder("Finance")), loose("budget 2026.xlsx", 0.4, .folder("Finance")), loose("Tax return 2025.pdf", 0.9, .folder("Finance")),
                 loose("IMG_4021.HEIC", 3.1, .folder("Pictures")), loose("wing-again.jpg", 2.8, .folder("Pictures")),
                 loose("Payslip November (1).pdf", 0.1, .bin(.copy(of: "Payslip November.pdf"))), loose("Affinity.dmg", 1200, .bin(.oldInstaller)),
                 loose("asdf.pdf", 0.6, .stay),
-            ], existing: ["Pictures"], usedAI: true, isSynced: false))
+            ], existing: ["Pictures"], sorter: .appleIntelligence, isSynced: false))
+        }
+        if UserDefaults.standard.bool(forKey: "LegroomAsking") {
+            model.tidy = .asking(TidyRequest(tidier: nil, folder: home + "/Downloads", loose: [], entries: [
+                .init(item: loose("Boarding pass CPH-LIS.pdf", 0.3, .stay)), .init(item: loose("Hotel Lisboa confirmation.pdf", 0.2, .stay)), .init(item: loose("asdf.pdf", 0.6, .stay)),
+                .init(item: loose("Work/north_air_budget.xlsx", 0.3, .stay), place: "Work"),
+                .init(item: TidyItem(path: home + "/Downloads/Cabin photos", bytes: 0, isFolder: true, destination: .stay)),
+                .init(item: loose("Cabin photos/wing.jpg", 2, .stay), place: "Cabin photos"),
+                .init(item: TidyItem(path: home + "/Downloads/Cabin photos/Row 29", bytes: 0, isFolder: true, destination: .stay), place: "Cabin photos"),
+                .init(item: loose("Cabin photos/Row 29/seat 29B.jpg", 2, .stay), place: "Cabin photos/Row 29"),
+                .init(item: TidyItem(path: home + "/Downloads/old-website", bytes: 0, isFolder: true, destination: .stay), isClosed: true, isDelicate: true),
+            ], existing: [], isSynced: false, model: FolderPlanner.models[0], left: [home + "/Downloads/Work/north_air_budget.xlsx"]))
         }
         if UserDefaults.standard.bool(forKey: "LegroomCollect") {
             model.collected = [CollectedItem(path: home + "/Downloads/Day 2.mov", bytes: 4_200_000_000)]
@@ -120,7 +133,8 @@ enum Demo {
     @MainActor static func snapshotIfAsked() {
         guard CommandLine.arguments.contains("-LegroomDemo"),
               let file = UserDefaults.standard.string(forKey: "LegroomSnapshot") else { return }
-        if UserDefaults.standard.bool(forKey: "LegroomDark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        // Not what this Mac happens to be set to.
+        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "LegroomDark") ? .darkAqua : .aqua)
         let compact = UserDefaults.standard.bool(forKey: "LegroomCompact")
         NSApp.windows.first(where: \.isVisible)?.setContentSize(compact ? NSSize(width: 820, height: 560) : NSSize(width: 1080, height: 800))
         if UserDefaults.standard.string(forKey: "LegroomPage") == "menubar" { snapshotMenuBar(to: file); return }

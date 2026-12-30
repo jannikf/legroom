@@ -1,12 +1,23 @@
 import AppKit
 import PDFKit
 
-/// A loose file in the folder being tidied, and where it should go.
+/// A file or whole folder in the folder being tidied, and where it should go.
 public struct TidyItem: Sendable, Identifiable, Hashable {
     public enum Destination: Sendable, Hashable {
         case stay
         case folder(String)
+        /// A folder inside another one, for a big group.
+        case subfolder(String, in: String)
         case bin(BinReason)
+
+        /// Below the folder being tidied, like "North Air/Policy".
+        public var path: String? {
+            switch self {
+            case .folder(let name): name
+            case .subfolder(let name, in: let parent): parent + "/" + name
+            case .stay, .bin: nil
+            }
+        }
     }
     public enum BinReason: Sendable, Hashable {
         /// The name of the identical file that stays.
@@ -20,6 +31,8 @@ public struct TidyItem: Sendable, Identifiable, Hashable {
     let modified: Int
     let inode: UInt64
     let isInCloudOnly: Bool
+    /// A whole folder moves as it is, and never to the Bin.
+    public let isFolder: Bool
     public var destination = Destination.stay
 
     public var id: String { path }
@@ -35,10 +48,20 @@ public struct TidyItem: Sendable, Identifiable, Hashable {
         modified = info.st_mtimespec.tv_sec
         inode = info.st_ino
         isInCloudOnly = info.st_flags & UInt32(SF_DATALESS) != 0
+        isFolder = false
+    }
+
+    init?(folder path: String) {
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        self.path = path
+        bytes = 0; length = 0; modified = 0; isInCloudOnly = false; isFolder = true
+        inode = info.st_ino
     }
 
     /// For made-up data.
-    public init(path: String, bytes: Int64, destination: Destination) {
+    public init(path: String, bytes: Int64, isFolder: Bool = false, destination: Destination) {
+        self.isFolder = isFolder
         self.path = path
         self.bytes = bytes
         self.destination = destination
@@ -47,6 +70,7 @@ public struct TidyItem: Sendable, Identifiable, Hashable {
 
     /// Still the very file that was looked at.
     var isUnchanged: Bool {
+        if isFolder { return TidyItem(folder: path)?.inode == inode }
         guard let now = TidyItem(path: path) else { return false }
         return now.inode == inode && now.length == length && now.modified == modified
     }
@@ -62,6 +86,8 @@ public struct TidyRecord: Codable, Sendable, Equatable {
     public let date: Date
     public internal(set) var moves: [Move] = []
     var createdFolders: [String] = []
+    /// Folders that were left empty. Missing in records from before 0.2.
+    var removedFolders: [String]?
 }
 
 public struct TidyOutcome: Sendable {
@@ -103,7 +129,7 @@ public struct Tidier: Sendable {
         self.home = home
     }
 
-    private static func isProject(_ path: String) -> Bool {
+    static func isProject(_ path: String) -> Bool {
         [".git", "package.json", "Package.swift", "Cargo.toml", "Makefile", "pyproject.toml"]
             .contains { FileManager.default.fileExists(atPath: path + "/" + $0) }
     }
@@ -115,7 +141,37 @@ public struct Tidier: Sendable {
 
     // MARK: Looking
 
-    private static let unfinished: Set<String> = ["crdownload", "download", "part", "partial", "tmp", "icloud"]
+    /// Whether what's in this folder has to stay together: code, a program, a package like a Pages
+    /// document, or a folder a download program is using. Legroom never looks for things to move in one.
+    static func isClosed(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        if isPackage(name) || FolderPlanner.inUse.contains(name.lowercased()) || isProject(path) { return true }
+        if (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { return true }
+        return ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).contains {
+            ["app", "dll", "exe", "xcodeproj", "sln", "csproj"].contains(($0 as NSString).pathExtension.lowercased())
+        }
+    }
+
+    /// Somewhere in this folder, reached only through ordinary folders: no links, nothing hidden, nothing closed.
+    func reaches(_ path: String) -> Bool {
+        guard path.hasPrefix(folder + "/") else { return false }
+        let parts = path.dropFirst(folder.count + 1).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.contains(where: { $0.isEmpty || $0.hasPrefix(".") }) else { return false }
+        var step = folder
+        for part in parts.dropLast() {
+            step += "/" + part
+            guard Self.isRealFolder(step), !Self.isClosed(step) else { return false }
+        }
+        return true
+    }
+
+    /// Where something in this folder is: "" at the top, otherwise like "Work/Plans".
+    public func place(of path: String) -> String {
+        let parent = (path as NSString).deletingLastPathComponent
+        return parent.hasPrefix(folder + "/") ? String(parent.dropFirst(folder.count + 1)) : ""
+    }
+
+    static let unfinished: Set<String> = ["crdownload", "download", "part", "partial", "tmp", "icloud"]
 
     /// Files right in the folder, except hidden ones and downloads that are still running.
     public func looseFiles() throws -> [TidyItem] {
@@ -178,7 +234,7 @@ public struct Tidier: Sendable {
     }
 
     /// For types that say what a file is, whatever it's called.
-    private static func certainFolder(for item: TidyItem) -> String? {
+    static func certainFolder(for item: TidyItem) -> String? {
         let name = item.name.lowercased()
         let isImage = ["jpg", "jpeg", "png", "heic", "gif", "tiff", "webp", "bmp", "raw", "dng", "cr2", "nef", "svg"].contains(item.fileExtension)
         let isVideo = ["mov", "mp4", "m4v", "avi", "mkv", "webm"].contains(item.fileExtension)
@@ -219,7 +275,7 @@ public struct Tidier: Sendable {
     }
 
     /// The first words of a file, to tell what it's about. Never downloads one from iCloud.
-    static func beginning(of item: TidyItem, length: Int = 350) -> String {
+    static func beginning(of item: TidyItem, words: Int = 80, length: Int = 350) -> String {
         guard !item.isInCloudOnly, item.length > 0, item.length < 30_000_000 else { return "" }
         let url = URL(fileURLWithPath: item.path)
         let text: String? = autoreleasepool {
@@ -228,13 +284,13 @@ public struct Tidier: Sendable {
             case "txt", "md", "csv", "tsv":
                 guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
                 defer { try? handle.close() }
-                return (try? handle.read(upToCount: 4096)).map { String(decoding: $0, as: UTF8.self) }
+                return (try? handle.read(upToCount: max(4096, length * 2))).map { String(decoding: $0, as: UTF8.self) }
             case "docx", "doc", "rtf", "odt":
                 return try? NSAttributedString(url: url, options: [:], documentAttributes: nil).string
             default: return nil
             }
         }
-        return String((text ?? "").split(whereSeparator: \.isWhitespace).prefix(80).joined(separator: " ").prefix(length))
+        return String((text ?? "").split(whereSeparator: \.isWhitespace).prefix(words).joined(separator: " ").prefix(length))
     }
 
     // MARK: Moving
@@ -242,13 +298,17 @@ public struct Tidier: Sendable {
     /// Moves each item where it's set to go. Copies go to the Bin first, while the file they're
     /// a copy of is still where it was found.
     public func apply(_ items: [TidyItem], now: Date = .now) -> (record: TidyRecord, outcome: TidyOutcome) {
+        apply(items, now: now) { [home] path in Cleaner(home: home).moveToBin([path]).placeInBin[path] }
+    }
+
+    /// `binFolder` gets folders with nothing left but what Finder keeps there, and says where they went.
+    func apply(_ items: [TidyItem], now: Date = .now, binFolder: (String) -> String?) -> (record: TidyRecord, outcome: TidyOutcome) {
         var record = TidyRecord(folder: folder, date: now), outcome = TidyOutcome()
         let leaving = Set(items.filter { if case .bin = $0.destination { true } else { false } }.map(\.name))
         func isOurs(_ item: TidyItem) -> Bool { (item.path as NSString).deletingLastPathComponent == folder }
-
         for item in items {
             guard case .bin(let reason) = item.destination else { continue }
-            guard isOurs(item), item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
+            guard isOurs(item), !item.isFolder, item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
             if case .copy(let original) = reason {
                 guard !leaving.contains(original), let kept = TidyItem(path: folder + "/" + original), kept.length == item.length,
                       let digest = try? DuplicateGroup.digest(of: kept.path, limit: nil),
@@ -262,34 +322,71 @@ public struct Tidier: Sendable {
                 if let place = result.placeInBin[item.path] { record.moves.append(.init(from: item.path, to: place)) }
             }
         }
-        for item in items {
-            guard case .folder(let name) = item.destination else { continue }
-            guard isOurs(item), item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
-            let target = folder + "/" + name
-            guard Self.isUsable(name) else { outcome.failures[item.path] = "“\(name)” can’t be the name of a folder."; continue }
-            if mkdir(target, 0o755) == 0 {
-                record.createdFolders.append(target)
-            } else if !Self.isRealFolder(target) {
-                outcome.failures[item.path] = "“\(name)” isn’t a folder Legroom can use."
+        // A folder that others go into stays where it is.
+        let receiving = items.compactMap { $0.destination.path?.lowercased() }
+        // Files leave a folder before it moves itself, and inner folders before outer ones.
+        func depth(_ item: TidyItem) -> Int { item.path.count { $0 == "/" } }
+        let ordered = items.filter { !$0.isFolder } + items.filter(\.isFolder).sorted { depth($0) > depth($1) }
+        for item in ordered {
+            let names: [String] = switch item.destination {
+            case .folder(let name): [name]
+            case .subfolder(let name, in: let parent): [parent, name]
+            case .stay, .bin: []
+            }
+            guard !names.isEmpty else { continue }
+            guard reaches(item.path), item.isUnchanged else { outcome.failures[item.path] = "It has changed since Legroom looked."; continue }
+            if let wrong = names.first(where: { !Self.isUsable($0) }) { outcome.failures[item.path] = "“\(wrong)” can’t be the name of a folder."; continue }
+            let current = String(item.path.dropFirst(folder.count + 1))
+            if item.isFolder, !FolderPlanner.canMove(folder: current)
+                || receiving.contains(where: { $0 == current.lowercased() || $0.hasPrefix(current.lowercased() + "/") }) {
+                outcome.failures[item.path] = "This folder has to stay where it is."
                 continue
             }
-            switch Self.move(item.path, into: target) {
+            var target = folder, blocked: String?
+            for name in names where blocked == nil {
+                target += "/" + name
+                if mkdir(target, 0o755) == 0 {
+                    record.createdFolders.append(target)
+                } else if !Self.isRealFolder(target) || Self.isClosed(target) {
+                    blocked = name
+                }
+            }
+            if let blocked { outcome.failures[item.path] = "“\(blocked)” isn’t a folder Legroom can use."; continue }
+            // Already there.
+            guard (item.path as NSString).deletingLastPathComponent != target else { continue }
+            switch Self.move(item.path, into: target, isFolder: item.isFolder) {
             case .success(let place):
                 record.moves.append(.init(from: item.path, to: place))
                 outcome.done += 1
             case .failure(let error): outcome.failures[item.path] = error.localizedDescription
             }
         }
-        for created in record.createdFolders where rmdir(created) == 0 { record.createdFolders.removeAll { $0 == created } }
+        // The innermost first, or the outer ones aren't empty yet.
+        for created in record.createdFolders.reversed() where rmdir(created) == 0 { record.createdFolders.removeAll { $0 == created } }
+        // Then the folders that were left empty, from the inside out.
+        var left: Set<String> = [], removed: [String] = []
+        for move in record.moves {
+            var step = (move.from as NSString).deletingLastPathComponent
+            while step.hasPrefix(folder + "/") { left.insert(step); step = (step as NSString).deletingLastPathComponent }
+        }
+        for path in left.sorted(by: { ($0.count { $0 == "/" }, $1) > ($1.count { $0 == "/" }, $0) }) where Self.isRealFolder(path) {
+            if rmdir(path) == 0 {
+                removed.append(path)
+            } else if (try? FileManager.default.contentsOfDirectory(atPath: path)) == [".DS_Store"], let place = binFolder(path) {
+                record.moves.append(.init(from: path, to: place))
+            }
+        }
+        record.removedFolders = removed
         return (record, outcome)
     }
 
     /// "Name 2.pdf" when there's a "Name.pdf" already. macOS itself refuses to overwrite.
-    private static func move(_ path: String, into target: String) -> Result<String, POSIXError> {
+    private static func move(_ path: String, into target: String, isFolder: Bool) -> Result<String, POSIXError> {
         let name = (path as NSString).lastPathComponent as NSString
+        let suffix = isFolder || name.pathExtension.isEmpty ? "" : "." + name.pathExtension
+        let plain = isFolder ? name as String : name.deletingPathExtension
         for number in 1...200 {
-            let suffix = name.pathExtension.isEmpty ? "" : "." + name.pathExtension
-            let place = target + "/" + (number == 1 ? name as String : "\(name.deletingPathExtension) \(number)\(suffix)")
+            let place = target + "/" + (number == 1 ? name as String : "\(plain) \(number)\(suffix)")
             if renamex_np(path, place, UInt32(RENAME_EXCL)) == 0 { return .success(place) }
             if errno != EEXIST { return .failure(POSIXError(.init(rawValue: errno) ?? .EIO)) }
         }
@@ -301,7 +398,9 @@ public struct Tidier: Sendable {
     public static func undo(_ record: TidyRecord) -> (left: TidyRecord, outcome: TidyOutcome) {
         var left = record, outcome = TidyOutcome()
         left.moves = []
+        let removed = (record.removedFolders ?? []).sorted()
         for move in record.moves.reversed() {
+            for folder in removed where move.from.hasPrefix(folder + "/") { mkdir(folder, 0o755) }
             if renamex_np(move.to, move.from, UInt32(RENAME_EXCL)) == 0 {
                 outcome.done += 1
             } else {
@@ -310,7 +409,8 @@ public struct Tidier: Sendable {
                 left.moves.insert(move, at: 0)
             }
         }
-        left.createdFolders = record.createdFolders.filter { rmdir($0) != 0 && errno != ENOENT }
+        if left.moves.isEmpty { left.removedFolders = nil }
+        left.createdFolders = record.createdFolders.reversed().filter { rmdir($0) != 0 && errno != ENOENT }.reversed()
         return (left, outcome)
     }
 }

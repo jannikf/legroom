@@ -151,7 +151,7 @@ extension AppModel {
             removeFromPages(gone)
             if var tree = root {
                 for path in gone { tree = tree.updating(path, with: nil) }
-                try? show(tree)
+                try? showChanged(tree)
             }
             if let failure = outcome.failures.min(by: { $0.key < $1.key }) {
                 notice = Notice(title: String(localized: "\(outcome.failures.count) of \(gone.count + outcome.failures.count) couldn’t be moved"),
@@ -237,7 +237,7 @@ extension AppModel {
                 notice = Notice(title: String(localized: "The snapshot is still there"), text: error.localizedDescription)
             }
             await refreshHiddenSpace()
-            if let tree = root { try? show(tree) }
+            if let tree = root { try? showChanged(tree) }
         }
     }
 
@@ -251,7 +251,7 @@ extension AppModel {
                 let before = root?.node(at: path)?.bytes ?? 0
                 let left = try? await DiskScanner(root: path, displayRoot: path).scan().root
                 let freed = max(0, before - (left?.bytes ?? before))
-                if let left, let tree = root { try? show(tree.updating(path, with: left)) }
+                if let left, let tree = root { try? showChanged(tree.updating(path, with: left)) }
                 log(title, bytes: freed, toBin: false)
                 notice = Notice(title: String(localized: "\(title): done"),
                                 text: freed > 0 ? String(localized: "\(freed.sizeText) freed.")

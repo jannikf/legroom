@@ -30,3 +30,19 @@ import Testing
     #expect(PassengerStatus(usage: usage, warnBelowGB: 50) == .low)
     #expect(PassengerStatus(usage: nil, warnBelowGB: 20) == .unknown)
 }
+
+@MainActor
+@Test func theAmountKeepsItsDistanceFromTheIcon() throws {
+    for status in PassengerStatus.allCases {
+        #expect(status.icon(beside: nil).size == status.icon.size)
+        let image = status.icon(beside: "123,4 GB")
+        #expect(image.isTemplate && image.size.height == 18 && image.size.width < 95)
+        let data = try #require(image.tiffRepresentation)
+        let pixels = try #require(NSBitmapImageRep(data: data))
+        let scale = CGFloat(pixels.pixelsWide) / image.size.width
+        // Nothing is drawn between the icon and the amount.
+        for x in Int(27 * scale)..<Int(33 * scale) {
+            for y in 0..<pixels.pixelsHigh { #expect(pixels.colorAt(x: x, y: y)?.alphaComponent ?? 0 == 0) }
+        }
+    }
+}
